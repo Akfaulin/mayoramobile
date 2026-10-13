@@ -281,6 +281,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val clip = android.content.ClipData.newPlainText("No. Resi Mayora", tracking)
         clipboard.setPrimaryClip(clip)
+        AudioNotificationHelper.playBeepSuccess()
         Toast.makeText(requireContext(), "Nomor resi " + tracking + " disalin ke clipboard!", Toast.LENGTH_SHORT).show()
     }
 
@@ -296,6 +297,10 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         ivQr.setImageBitmap(qrBitmap)
         tvCode.text = "No. Resi: " + tracking
         tvStore.text = "Toko: " + (order.store_name ?: "-") + " - " + (order.recipient_name ?: "-")
+
+        tvCode.setOnClickListener {
+            onCopyTrackingNumber(order)
+        }
 
         AudioNotificationHelper.playBeepSuccess()
 
@@ -316,10 +321,23 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         val tvResi = dialogView.findViewById<TextView>(R.id.tvTimelineResi)
         val tvStatus = dialogView.findViewById<TextView>(R.id.tvTimelineStatusBadge)
         val btnClose = dialogView.findViewById<MaterialButton>(R.id.btnCloseTimeline)
+        val btnCopyResi = dialogView.findViewById<MaterialButton>(R.id.btnCopyResiDialog)
 
         val tracking = order.tracking_number ?: ("MYR-BOX-" + order.id)
         tvOrderCode.text = "Lacak Pesanan #" + (order.calculation_code ?: order.id.toString())
         tvResi.text = "No. Resi: " + tracking
+
+        btnCopyResi.setOnClickListener {
+            AudioNotificationHelper.playBeepSuccess()
+            val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val clip = android.content.ClipData.newPlainText("No. Resi Mayora", tracking)
+            clipboard.setPrimaryClip(clip)
+            Toast.makeText(requireContext(), "Nomor resi $tracking berhasil disalin ke clipboard!", Toast.LENGTH_SHORT).show()
+        }
+
+        tvResi.setOnClickListener {
+            btnCopyResi.performClick()
+        }
 
         val node1 = dialogView.findViewById<View>(R.id.node1)
         val line1 = dialogView.findViewById<View>(R.id.line1)
