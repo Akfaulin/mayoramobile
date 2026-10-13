@@ -334,6 +334,7 @@ class CourierFragment : Fragment(), TaskAdapter.OnTaskActionListener {
         builder.setView(dialogView)
 
         val dialog = builder.create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val spIssueType: Spinner = dialogView.findViewById(R.id.spIssueType)
         val etIssueNotes: EditText = dialogView.findViewById(R.id.etIssueNotes)

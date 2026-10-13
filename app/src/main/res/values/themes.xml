@@ -11,5 +11,26 @@
         <item name="android:navigationBarColor">@color/white</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowBackground">@color/slate_50</item>
+        <!-- Global Text & Input Field Styling -->
+        <item name="editTextColor">@color/slate_900</item>
+        <item name="android:editTextColor">@color/slate_900</item>
+        <item name="android:textColor">@color/slate_900</item>
+        <item name="android:textColorPrimary">@color/slate_900</item>
+        <item name="android:textColorSecondary">@color/slate_600</item>
+        <item name="android:textColorHint">@color/slate_400</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorOnSurface">@color/slate_900</item>
+
+        <!-- Disable OEM forced inversion (Xiaomi HyperOS/MIUI & Oppo ColorOS/Realme UI) -->
+        <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
+        
+        <item name="textInputStyle">@style/Widget.App.TextInputLayout</item>
+    </style>
+
+    <style name="Widget.App.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/primary_red</item>
+        <item name="boxBackgroundColor">@color/slate_50</item>
+        <item name="hintTextColor">@color/primary_red</item>
+        <item name="android:textColorHint">@color/slate_400</item>
     </style>
 </resources>

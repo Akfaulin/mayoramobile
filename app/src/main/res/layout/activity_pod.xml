@@ -237,12 +237,22 @@
                 android:layout_height="wrap_content"
                 android:hint="Nama Lengkap Penerima *"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                app:boxCornerRadiusTopStart="10dp"
+                app:boxCornerRadiusTopEnd="10dp"
+                app:boxCornerRadiusBottomStart="10dp"
+                app:boxCornerRadiusBottomEnd="10dp"
+                app:boxStrokeColor="@color/primary_red"
+                app:hintTextColor="@color/primary_red"
+                android:textColorHint="@color/slate_500"
+                app:boxBackgroundColor="@color/white"
                 android:layout_marginBottom="12dp">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etRecipientName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:textColor="@color/slate_900"
+                    android:textColorHint="@color/slate_400"
                     android:imeOptions="actionNext"
                     android:inputType="textPersonName" />
             </com.google.android.material.textfield.TextInputLayout>
@@ -253,12 +263,22 @@
                 android:layout_height="wrap_content"
                 android:hint="Catatan Pengiriman (Opsional)"
                 style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                app:boxCornerRadiusTopStart="10dp"
+                app:boxCornerRadiusTopEnd="10dp"
+                app:boxCornerRadiusBottomStart="10dp"
+                app:boxCornerRadiusBottomEnd="10dp"
+                app:boxStrokeColor="@color/primary_red"
+                app:hintTextColor="@color/primary_red"
+                android:textColorHint="@color/slate_500"
+                app:boxBackgroundColor="@color/white"
                 android:layout_marginBottom="24dp">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etNotes"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:textColor="@color/slate_900"
+                    android:textColorHint="@color/slate_400"
                     android:imeOptions="actionDone"
                     android:lines="2"
                     android:inputType="textMultiLine" />

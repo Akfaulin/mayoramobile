@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="20dp"
-    android:background="@color/white">
+    android:background="@drawable/bg_rounded_card">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -36,6 +36,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="10dp"
+        app:boxCornerRadiusTopStart="10dp"
+        app:boxCornerRadiusTopEnd="10dp"
+        app:boxCornerRadiusBottomStart="10dp"
+        app:boxCornerRadiusBottomEnd="10dp"
+        app:boxStrokeColor="@color/primary_red"
+        app:hintTextColor="@color/primary_red"
+        android:textColorHint="@color/slate_500"
+        app:boxBackgroundColor="@color/slate_50"
         android:hint="Nama Produk">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -43,6 +51,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="textCapWords"
+            android:textColor="@color/slate_900"
+            android:textColorHint="@color/slate_400"
             android:textSize="14sp" />
     </com.google.android.material.textfield.TextInputLayout>
 
@@ -59,6 +69,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
+            app:boxCornerRadiusTopStart="10dp"
+            app:boxCornerRadiusTopEnd="10dp"
+            app:boxCornerRadiusBottomStart="10dp"
+            app:boxCornerRadiusBottomEnd="10dp"
+            app:boxStrokeColor="@color/primary_red"
+            app:hintTextColor="@color/primary_red"
+            android:textColorHint="@color/slate_500"
+            app:boxBackgroundColor="@color/slate_50"
             android:hint="Kategori">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -66,6 +84,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textCapWords"
+                android:textColor="@color/slate_900"
+                android:textColorHint="@color/slate_400"
                 android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -75,6 +95,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="6dp"
+            app:boxCornerRadiusTopStart="10dp"
+            app:boxCornerRadiusTopEnd="10dp"
+            app:boxCornerRadiusBottomStart="10dp"
+            app:boxCornerRadiusBottomEnd="10dp"
+            app:boxStrokeColor="@color/primary_red"
+            app:hintTextColor="@color/primary_red"
+            android:textColorHint="@color/slate_500"
+            app:boxBackgroundColor="@color/slate_50"
             android:hint="SKU / Kode">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -82,6 +110,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="textCapCharacters"
+                android:textColor="@color/slate_900"
+                android:textColorHint="@color/slate_400"
                 android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
@@ -99,6 +129,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginEnd="6dp"
+            app:boxCornerRadiusTopStart="10dp"
+            app:boxCornerRadiusTopEnd="10dp"
+            app:boxCornerRadiusBottomStart="10dp"
+            app:boxCornerRadiusBottomEnd="10dp"
+            app:boxStrokeColor="@color/primary_red"
+            app:hintTextColor="@color/primary_red"
+            android:textColorHint="@color/slate_500"
+            app:boxBackgroundColor="@color/slate_50"
             android:hint="Harga per Ctn (Rp)">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -106,6 +144,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="number"
+                android:textColor="@color/slate_900"
+                android:textColorHint="@color/slate_400"
                 android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -115,6 +155,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="6dp"
+            app:boxCornerRadiusTopStart="10dp"
+            app:boxCornerRadiusTopEnd="10dp"
+            app:boxCornerRadiusBottomStart="10dp"
+            app:boxCornerRadiusBottomEnd="10dp"
+            app:boxStrokeColor="@color/primary_red"
+            app:hintTextColor="@color/primary_red"
+            android:textColorHint="@color/slate_500"
+            app:boxBackgroundColor="@color/slate_50"
             android:hint="Stok (Ctn)">
 
             <com.google.android.material.textfield.TextInputEditText
@@ -122,6 +170,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="number"
+                android:textColor="@color/slate_900"
+                android:textColorHint="@color/slate_400"
                 android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
     </LinearLayout>
@@ -132,6 +182,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="16dp"
+        app:boxCornerRadiusTopStart="10dp"
+        app:boxCornerRadiusTopEnd="10dp"
+        app:boxCornerRadiusBottomStart="10dp"
+        app:boxCornerRadiusBottomEnd="10dp"
+        app:boxStrokeColor="@color/primary_red"
+        app:hintTextColor="@color/primary_red"
+        android:textColorHint="@color/slate_500"
+        app:boxBackgroundColor="@color/slate_50"
         android:hint="Berat per Unit (kg)">
 
         <com.google.android.material.textfield.TextInputEditText
@@ -139,6 +197,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="numberDecimal"
+            android:textColor="@color/slate_900"
+            android:textColorHint="@color/slate_400"
             android:textSize="14sp" />
     </com.google.android.material.textfield.TextInputLayout>
 

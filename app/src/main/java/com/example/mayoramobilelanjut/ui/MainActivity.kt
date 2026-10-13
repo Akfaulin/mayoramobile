@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.app.AlertDialog
 import android.content.Intent
@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
@@ -47,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private val profileRubricFragment = ProfileRubricFragment()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 

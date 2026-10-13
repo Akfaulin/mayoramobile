@@ -301,6 +301,7 @@ class CatalogFragment : Fragment() {
         val dialog = AlertDialog.Builder(requireContext())
             .setView(dialogView)
             .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val cartAdapter = CartAdapter(requireContext()) { itemToRemove ->
             cartList.remove(itemToRemove)
@@ -444,6 +445,7 @@ class CatalogFragment : Fragment() {
         val dialog = AlertDialog.Builder(requireContext())
             .setView(dialogView)
             .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         btnCancel.setOnClickListener { dialog.dismiss() }
 

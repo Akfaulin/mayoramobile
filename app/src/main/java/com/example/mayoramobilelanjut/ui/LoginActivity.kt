@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.app.AlertDialog
 import android.content.Intent
@@ -11,6 +11,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.api.ApiClient
 import com.example.mayoramobilelanjut.model.LoginRequest
@@ -36,6 +37,7 @@ class LoginActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 

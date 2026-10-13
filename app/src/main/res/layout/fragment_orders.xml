@@ -73,7 +73,7 @@
                     app:boxCornerRadiusTopEnd="12dp"
                     app:boxCornerRadiusBottomStart="12dp"
                     app:boxCornerRadiusBottomEnd="12dp"
-                    app:boxStrokeColor="@color/slate_300"
+                    app:boxStrokeColor="@color/primary_red"
                     app:boxBackgroundColor="@color/white"
                     app:hintEnabled="false">
 
@@ -84,6 +84,7 @@
                         android:paddingHorizontal="14dp"
                         android:hint="Cari No. Resi, Kode Pesanan, atau Nama Toko..."
                         android:textColor="@color/slate_900"
+                        android:textColorHint="@color/slate_400"
                         android:textSize="12sp"
                         android:inputType="text" />
                 </com.google.android.material.textfield.TextInputLayout>

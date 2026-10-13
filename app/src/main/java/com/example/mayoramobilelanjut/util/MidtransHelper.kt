@@ -52,6 +52,7 @@ object MidtransHelper {
             .setView(dialogView)
             .setCancelable(false)
             .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         btnCopyVa.setOnClickListener {
             val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

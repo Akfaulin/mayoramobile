@@ -389,6 +389,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         val dialog = AlertDialog.Builder(requireContext())
             .setView(dialogView)
             .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         btnClose.setOnClickListener { dialog.dismiss() }
         dialog.show()
