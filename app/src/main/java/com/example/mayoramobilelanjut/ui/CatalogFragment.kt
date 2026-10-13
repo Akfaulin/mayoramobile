@@ -271,8 +271,12 @@ class CatalogFragment : Fragment() {
     }
 
     private fun updateCartButton() {
-        val totalItems = cartList.sumOf { it.quantity }
-        btnViewCart.text = "Keranjang Belanja (" + totalItems + ")"
+        val isAdmin = sessionManager.getUserRole().equals("admin", ignoreCase = true)
+        if (isAdmin) {
+            btnViewCart.text = "+ Tambah Produk Baru"
+        } else {
+            btnViewCart.text = "Keranjang Belanja"
+        }
     }
 
     private fun updateCalculator() {
