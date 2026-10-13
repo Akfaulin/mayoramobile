@@ -28,8 +28,11 @@
         android:id="@+id/spIssueType"
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:background="@drawable/bg_rounded_card"
-        android:paddingHorizontal="10dp"
+        android:background="@drawable/bg_spinner_category"
+        android:popupBackground="@drawable/bg_dropdown_popup"
+        android:dropDownVerticalOffset="6dp"
+        android:spinnerMode="dropdown"
+        android:overlapAnchor="false"
         android:layout_marginBottom="14dp" />
 
     <com.google.android.material.textfield.TextInputLayout

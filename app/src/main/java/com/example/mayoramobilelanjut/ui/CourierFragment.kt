@@ -349,7 +349,32 @@ class CourierFragment : Fragment(), TaskAdapter.OnTaskActionListener {
             "Cuaca Ekstrem / Banjir",
             "Lainnya"
         )
-        val spinnerAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, issues)
+        val spinnerAdapter = object : ArrayAdapter<String>(
+            requireContext(),
+            R.layout.item_spinner_category_selected,
+            issues
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.text = getItem(position)
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_spinner_category_dropdown, parent, false)
+                val tv = view.findViewById<TextView>(R.id.tvSpinnerDropdown)
+                val issue = getItem(position) ?: ""
+                tv.text = issue
+                if (position == spIssueType.selectedItemPosition) {
+                    tv.setTextColor(resources.getColor(R.color.primary_red, null))
+                    tv.setTypeface(null, android.graphics.Typeface.BOLD)
+                } else {
+                    tv.setTextColor(resources.getColor(R.color.slate_800, null))
+                    tv.setTypeface(null, android.graphics.Typeface.NORMAL)
+                }
+                return view
+            }
+        }
         spIssueType.adapter = spinnerAdapter
 
         btnCancel.setOnClickListener { dialog.dismiss() }

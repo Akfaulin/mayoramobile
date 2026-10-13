@@ -136,7 +136,32 @@ class CatalogFragment : Fragment() {
             "Minuman Nutrisi",
             "Pasta Cokelat"
         )
-        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, categories)
+        val adapter = object : ArrayAdapter<String>(
+            requireContext(),
+            R.layout.item_spinner_category_selected,
+            categories
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent) as TextView
+                v.text = getItem(position)
+                return v
+            }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = convertView ?: LayoutInflater.from(context).inflate(R.layout.item_spinner_category_dropdown, parent, false)
+                val tv = view.findViewById<TextView>(R.id.tvSpinnerDropdown)
+                val cat = getItem(position) ?: ""
+                tv.text = cat
+                if (position == spCategory.selectedItemPosition) {
+                    tv.setTextColor(resources.getColor(R.color.primary_red, null))
+                    tv.setTypeface(null, android.graphics.Typeface.BOLD)
+                } else {
+                    tv.setTextColor(resources.getColor(R.color.slate_800, null))
+                    tv.setTypeface(null, android.graphics.Typeface.NORMAL)
+                }
+                return view
+            }
+        }
         spCategory.adapter = adapter
 
         spCategory.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -155,6 +180,34 @@ class CatalogFragment : Fragment() {
             }
             override fun afterTextChanged(s: Editable?) {}
         })
+
+        actvProductSearch.setOnItemClickListener { parent, _, position, _ ->
+            val selectedName = parent.getItemAtPosition(position) as? String ?: ""
+            actvProductSearch.setText(selectedName)
+            actvProductSearch.setSelection(selectedName.length)
+            filterProducts()
+            val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+            imm?.hideSoftInputFromWindow(actvProductSearch.windowToken, 0)
+            actvProductSearch.clearFocus()
+        }
+    }
+
+    private fun updateAutoCompleteAdapter(context: android.content.Context) {
+        val productNames = allProducts.map { it.name }.distinct()
+        val autoAdapter = object : ArrayAdapter<String>(
+            context,
+            R.layout.item_autocomplete_product,
+            R.id.tvAutocompleteText,
+            productNames
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val v = super.getView(position, convertView, parent)
+                val tv = v.findViewById<TextView>(R.id.tvAutocompleteText)
+                tv.text = getItem(position)
+                return v
+            }
+        }
+        actvProductSearch.setAdapter(autoAdapter)
     }
 
     private fun loadProducts() {
@@ -166,9 +219,7 @@ class CatalogFragment : Fragment() {
                 val safeContext = context ?: return@fetchProducts
                 if (supabaseProducts.isNotEmpty()) {
                     allProducts = supabaseProducts
-                    val productNames = allProducts.map { it.name }
-                    val autoAdapter = ArrayAdapter(safeContext, android.R.layout.simple_dropdown_item_1line, productNames)
-                    actvProductSearch.setAdapter(autoAdapter)
+                    updateAutoCompleteAdapter(safeContext)
                     filterProducts()
                 } else {
                     loadFallbackLocalProducts()
@@ -185,9 +236,7 @@ class CatalogFragment : Fragment() {
         if (!isAdded) return
         val safeContext = context ?: return
         allProducts = dbHelper.getAllProducts()
-        val productNames = allProducts.map { it.name }
-        val autoAdapter = ArrayAdapter(safeContext, android.R.layout.simple_dropdown_item_1line, productNames)
-        actvProductSearch.setAdapter(autoAdapter)
+        updateAutoCompleteAdapter(safeContext)
         filterProducts()
     }
 

@@ -155,27 +155,41 @@
                     app:boxCornerRadiusTopEnd="12dp"
                     app:boxCornerRadiusBottomStart="12dp"
                     app:boxCornerRadiusBottomEnd="12dp"
+                    app:boxBackgroundColor="@color/white"
                     app:boxStrokeColor="@color/primary_red"
+                    app:startIconDrawable="@drawable/ic_search"
+                    app:startIconTint="@color/slate_400"
+                    app:endIconMode="clear_text"
+                    app:endIconTint="@color/slate_400"
                     app:hintEnabled="false">
 
                     <AutoCompleteTextView
                         android:id="@+id/actvProductSearch"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
-                        android:paddingHorizontal="14dp"
-                        android:hint="Cari produk Mayora (cth: Roma, Torabika)..."
+                        android:paddingHorizontal="4dp"
+                        android:hint="Cari produk Mayora..."
                         android:textColor="@color/slate_900"
-                        android:textSize="13sp"
+                        android:textColorHint="@color/slate_400"
+                        android:textSize="12.5sp"
+                        android:completionThreshold="1"
+                        android:dropDownHeight="220dp"
+                        android:dropDownVerticalOffset="6dp"
+                        android:popupBackground="@drawable/bg_dropdown_popup"
                         android:inputType="text" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <Spinner
                     android:id="@+id/spCategory"
-                    android:layout_width="120dp"
+                    android:layout_width="142dp"
                     android:layout_height="48dp"
                     android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_rounded_card"
-                    android:paddingHorizontal="8dp" />
+                    android:background="@drawable/bg_spinner_category"
+                    android:popupBackground="@drawable/bg_dropdown_popup"
+                    android:dropDownWidth="200dp"
+                    android:dropDownVerticalOffset="6dp"
+                    android:spinnerMode="dropdown"
+                    android:overlapAnchor="false" />
             </LinearLayout>
 
             <!-- Live Cascading Calculator Card -->
