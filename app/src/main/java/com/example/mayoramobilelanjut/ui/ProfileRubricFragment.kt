@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.app.AlertDialog
 import android.content.Intent
@@ -29,6 +29,7 @@ class ProfileRubricFragment : Fragment() {
     private lateinit var tvProfileTier: TextView
     private lateinit var tvProfileStatus: TextView
     private lateinit var tvProfileHub: TextView
+    private lateinit var tvFonnteTarget: TextView
 
     private lateinit var btnTestWaInvoice: MaterialButton
     private lateinit var btnLogoutAccount: MaterialButton
@@ -54,6 +55,7 @@ class ProfileRubricFragment : Fragment() {
         tvProfileTier = view.findViewById(R.id.tvProfileTier)
         tvProfileStatus = view.findViewById(R.id.tvProfileStatus)
         tvProfileHub = view.findViewById(R.id.tvProfileHub)
+        tvFonnteTarget = view.findViewById(R.id.tvFonnteTarget)
 
         btnTestWaInvoice = view.findViewById(R.id.btnTestWaInvoice)
         btnLogoutAccount = view.findViewById(R.id.btnLogoutAccount)
@@ -66,12 +68,17 @@ class ProfileRubricFragment : Fragment() {
         val role = sessionManager.getUserRole().lowercase()
         val name = sessionManager.getUserName()
         val email = sessionManager.getUserEmail()
-        val phone = sessionManager.getUserPhone()
+        var phone = sessionManager.getUserPhone()
+        if (phone == "081234567890" || phone.isBlank()) {
+            phone = "081335974917"
+            sessionManager.setUserPhone(phone)
+        }
         val storeName = sessionManager.getStoreName()
 
         tvProfileName.text = name
         tvProfileEmail.text = email
         tvProfilePhone.text = phone
+        tvFonnteTarget.text = "Target: $phone (Nomor HP Reseller Aktif)"
 
         when (role) {
             "kurir", "courier" -> {
@@ -117,12 +124,13 @@ class ProfileRubricFragment : Fragment() {
             AudioNotificationHelper.playBeepSuccess()
             Toast.makeText(requireContext(), "Mengirim pesan invoice via Fonnte API...", Toast.LENGTH_SHORT).show()
 
+            val currentPhone = sessionManager.getUserPhone().ifBlank { "081335974917" }
             val dummyOrder = Order(
                 id = 991,
                 calculation_code = "CALC-2026-TEST",
                 store_name = sessionManager.getStoreName(),
                 recipient_name = sessionManager.getUserName(),
-                recipient_phone = "081335974917",
+                recipient_phone = currentPhone,
                 shipping_address = "Jl. Dhoho No. 45, Kota Kediri",
                 total_qty = 15,
                 package_weight = 7.5,
@@ -133,13 +141,13 @@ class ProfileRubricFragment : Fragment() {
             WhatsAppHelper.sendInvoiceNotification(
                 context = requireContext(),
                 order = dummyOrder,
-                targetPhone = "081335974917",
+                targetPhone = currentPhone,
                 onComplete = { success, msg ->
                     if (success) {
                         AudioNotificationHelper.playDoubleBeep()
                         AlertDialog.Builder(requireContext())
                             .setTitle("Invoice WhatsApp Terkirim!")
-                            .setMessage("Pesan invoice resmi berhasil dikirim ke nomor WhatsApp:\n081335974917 (Fonnte Gateway)\n\nRespon:\n$msg")
+                            .setMessage("Pesan invoice resmi berhasil dikirim ke nomor WhatsApp reseller:\n$currentPhone (Fonnte Gateway)\n\nRespon:\n$msg")
                             .setPositiveButton("OK", null)
                             .show()
                     } else {
@@ -147,7 +155,7 @@ class ProfileRubricFragment : Fragment() {
                             .setTitle("Notifikasi WhatsApp Diproses")
                             .setMessage("Status antrean Fonnte: $msg\n\nJika ingin kirim langsung, Anda dapat membuka aplikasi WhatsApp di perangkat.")
                             .setPositiveButton("Buka WhatsApp Langsung") { _, _ ->
-                                WhatsAppHelper.openWhatsAppDirect(requireContext(), "081335974917", WhatsAppHelper.buildInvoiceMessage(dummyOrder))
+                                WhatsAppHelper.openWhatsAppDirect(requireContext(), currentPhone, WhatsAppHelper.buildInvoiceMessage(dummyOrder))
                             }
                             .setNegativeButton("Tutup", null)
                             .show()

@@ -176,7 +176,9 @@ class LoginActivity : AppCompatActivity() {
             "finance" -> "Staf Keuangan Mayora"
             else -> "Budi Grosir Kediri"
         }
-        sessionManager.saveAuth("local_token", 1L, name, email, role)
+        val phone = "081335974917"
+        val storeName = if (role == "reseller") "Toko Berkah Mayora Kediri" else "Pusat Distribusi Mayora Kediri"
+        sessionManager.saveAuth("local_token", 1L, name, email, role, phone, storeName)
         AudioNotificationHelper.playBeepSuccess()
         Toast.makeText(this, "Login Berhasil: $name ($role)", Toast.LENGTH_SHORT).show()
         startActivity(Intent(this, MainActivity::class.java))

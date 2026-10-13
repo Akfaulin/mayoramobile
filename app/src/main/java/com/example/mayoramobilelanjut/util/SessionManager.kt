@@ -56,7 +56,12 @@ class SessionManager(context: Context) {
         editor.apply()
     }
 
-    fun getUserPhone(): String = pref.getString(KEY_PHONE, "081234567890") ?: "081234567890"
+    fun getUserPhone(): String = pref.getString(KEY_PHONE, "081335974917") ?: "081335974917"
+
+    fun setUserPhone(phone: String) {
+        editor.putString(KEY_PHONE, phone)
+        editor.apply()
+    }
 
     fun getStoreName(): String = pref.getString(KEY_STORE_NAME, "Toko Berkah Mayora Kediri") ?: "Toko Berkah Mayora Kediri"
 

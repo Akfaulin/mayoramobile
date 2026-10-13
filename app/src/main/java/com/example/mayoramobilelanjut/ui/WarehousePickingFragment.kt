@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.app.AlertDialog
 import android.graphics.Color
@@ -96,24 +96,17 @@ class WarehousePickingFragment : Fragment() {
             }
             order.status == "ready_to_pick" -> {
                 AlertDialog.Builder(requireContext())
-                    .setTitle("Handover Selesai")
-                    .setMessage("Pesanan #${order.calculation_code} sudah siap di dock pengiriman untuk kurir armada.")
-                    .setPositiveButton("OK", null)
+                    .setTitle("Dock Pengiriman (Ready to Pick)")
+                    .setMessage("Pesanan #${order.calculation_code} sudah selesai dikemas (${order.total_qty} karton) dan siap di dock penjemputan.\n\nLanjutkan penugasan armada pengiriman?")
+                    .setPositiveButton("Tugaskan Pengiriman") { _, _ ->
+                        showAssignShippingDialog(order)
+                    }
+                    .setNegativeButton("Tutup", null)
                     .show()
             }
             else -> {
-                // Order is pending picking
-                AlertDialog.Builder(requireContext())
-                    .setTitle("Konfirmasi Pengemasan (Packing)")
-                    .setMessage("Kemas pesanan #${order.calculation_code} (${order.total_qty} karton) untuk ${order.store_name}?\n\nSetelah dikemas, status otomatis diteruskan ke antrean armada kurir.")
-                    .setPositiveButton("Selesaikan Kemas") { _, _ ->
-                        dbHelper.updateOrderStatus(order.id, "ready_to_pick")
-                        AudioNotificationHelper.playBeepSuccess()
-                        Toast.makeText(requireContext(), "Pesanan berhasil dikemas & diserahkan ke antrean Kurir!", Toast.LENGTH_LONG).show()
-                        loadOrdersData()
-                    }
-                    .setNegativeButton("Batal", null)
-                    .show()
+                // Pending picking & packing
+                showPackingDialog(order)
             }
         }
     }
@@ -124,8 +117,11 @@ class WarehousePickingFragment : Fragment() {
             setPadding(48, 24, 48, 24)
         }
 
+        val store = order.store_name?.ifBlank { "Toko Mitra Mayora" } ?: "Toko Mitra Mayora"
+        val qty = if (order.total_qty > 0) order.total_qty else 1
+
         val tvInfo = TextView(requireContext()).apply {
-            text = "Form Kemas Pesanan (Alur Gudang SRS UR-17):\nToko: \nMuatan:  Karton Mayora"
+            text = "Form Kemas Pesanan (Alur Gudang SRS UR-17):\nToko: $store\nMuatan: $qty Karton Mayora"
             textSize = 12f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(resources.getColor(R.color.slate_800, null))
@@ -137,7 +133,9 @@ class WarehousePickingFragment : Fragment() {
             hint = "Berat Aktual Paket (kg)"
         }
         val etWeight = com.google.android.material.textfield.TextInputEditText(tilWeight.context).apply {
-            setText(" kg")
+            val estWeight = if (order.package_weight > 0) order.package_weight else (qty * 7.2)
+            val weightFormatted = String.format(java.util.Locale.US, "%.1f", estWeight)
+            setText("$weightFormatted kg")
         }
         tilWeight.addView(etWeight)
         container.addView(tilWeight)
@@ -153,14 +151,15 @@ class WarehousePickingFragment : Fragment() {
         container.addView(tilDim)
 
         AlertDialog.Builder(requireContext())
-            .setTitle("Kemas Pesanan #")
+            .setTitle("Kemas Pesanan #${order.calculation_code}")
             .setView(container)
             .setPositiveButton("Kemas & Teruskan ke Kurir (Potong Stok)") { _, _ ->
                 // Otomatis potong stok gudang
-                dbHelper.adjustProductStock(1, -(order.total_qty ?: 5))
+                dbHelper.adjustProductStock(1, -qty)
                 dbHelper.updateOrderStatus(order.id, "ready_to_pick")
+                com.example.mayoramobilelanjut.supabase.SupabaseClient.updateOrderStatus(requireContext(), order.id, "ready_to_pick", order.tracking_number)
                 AudioNotificationHelper.playBeepSuccess()
-                Toast.makeText(requireContext(), "Pesanan # dikemas, stok dipotong otomatis, & siap di dock kurir!", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "Pesanan #${order.calculation_code} dikemas, stok dipotong otomatis ($qty karton), & siap di dock kurir!", Toast.LENGTH_LONG).show()
                 loadOrdersData()
             }
             .setNegativeButton("Batal", null)
@@ -210,14 +209,15 @@ class WarehousePickingFragment : Fragment() {
         container.addView(spFleet)
 
         AlertDialog.Builder(requireContext())
-            .setTitle("Penugasan Pengiriman #")
+            .setTitle("Penugasan Pengiriman #${order.calculation_code}")
             .setView(container)
             .setPositiveButton("Simpan Penugasan Kurir & Armada") { _, _ ->
                 val chosenKurir = spKurir.selectedItem.toString().split(" (")[0]
                 val chosenFleet = spFleet.selectedItem.toString().split(" -")[0]
                 dbHelper.updateOrderStatus(order.id, "shipped")
+                com.example.mayoramobilelanjut.supabase.SupabaseClient.updateOrderStatus(requireContext(), order.id, "shipped", order.tracking_number)
                 AudioNotificationHelper.playBeepSuccess()
-                Toast.makeText(requireContext(), "Ditugaskan ke  dengan armada ! Status: Dalam Pengantaran.", Toast.LENGTH_LONG).show()
+                Toast.makeText(requireContext(), "Ditugaskan ke $chosenKurir dengan armada $chosenFleet! Status: Dalam Pengantaran.", Toast.LENGTH_LONG).show()
                 loadOrdersData()
             }
             .setNegativeButton("Batal", null)
@@ -273,7 +273,7 @@ class WarehousePickingFragment : Fragment() {
                     holder.tvStatus.setTextColor(Color.parseColor("#2563EB"))
                     holder.tvStatus.setBackgroundResource(R.drawable.bg_badge_blue)
                     holder.btnAction.text = "Dock Kurir"
-                    holder.btnAction.isEnabled = false
+                    holder.btnAction.isEnabled = true
                     holder.btnAction.setBackgroundColor(Color.parseColor("#2563EB"))
                 }
                 else -> {

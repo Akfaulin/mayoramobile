@@ -128,7 +128,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Pemilik: Budi Hartono · 081234567890 · Kediri"
+                        android:text="Pemilik: Budi Hartono · 081335974917 · Kediri"
                         android:textColor="@color/slate_500"
                         android:textSize="11sp"
                         android:layout_marginTop="2dp" />

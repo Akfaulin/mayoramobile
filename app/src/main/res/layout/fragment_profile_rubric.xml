@@ -345,9 +345,10 @@
                             android:layout_marginTop="2dp" />
 
                         <TextView
+                            android:id="@+id/tvFonnteTarget"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Target: 081335974917 (Invoice Otomatis)"
+                            android:text="Target: 081335974917 (Nomor HP Reseller Aktif)"
                             android:textColor="@color/slate_500"
                             android:textSize="10sp" />
                     </LinearLayout>
