@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -62,7 +62,25 @@ class CourierReportFragment : Fragment() {
     private fun setupListeners() {
         btnReportExportPdf.setOnClickListener {
             AudioNotificationHelper.playBeepSuccess()
-            Toast.makeText(requireContext(), "Berhasil mengunduh Laporan Kurir (PDF) ke memori perangkat!", Toast.LENGTH_SHORT).show()
+            val deliveredCount = taskList.count { it.effectiveShippingStatus == "delivered" }
+            val transitCount = taskList.count { it.effectiveShippingStatus == "shipped" }
+            val issueCount = taskList.count { !it.shipment?.issue_type.isNullOrEmpty() || it.effectiveShippingStatus == "issue" }
+
+            val pdfFile = com.example.mayoramobilelanjut.util.PdfReportHelper.generateCourierReport(
+                requireContext(),
+                deliveredCount,
+                transitCount,
+                issueCount
+            )
+            if (pdfFile != null && pdfFile.exists()) {
+                com.example.mayoramobilelanjut.util.PdfReportHelper.showDownloadSuccessDialog(
+                    requireContext(),
+                    pdfFile,
+                    "Laporan Pengiriman Kurir Mayora"
+                )
+            } else {
+                Toast.makeText(requireContext(), "Gagal membuat dokumen PDF laporan kurir.", Toast.LENGTH_SHORT).show()
+            }
         }
 
         btnReportExportExcel.setOnClickListener {

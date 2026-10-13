@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -10,6 +10,7 @@ import androidx.fragment.app.Fragment
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
 import com.example.mayoramobilelanjut.util.AudioNotificationHelper
+import com.example.mayoramobilelanjut.util.PdfReportHelper
 import com.google.android.material.button.MaterialButton
 
 class AdminDashboardFragment : Fragment() {
@@ -69,7 +70,16 @@ class AdminDashboardFragment : Fragment() {
     private fun setupListeners() {
         btnAdminDownloadReport.setOnClickListener {
             AudioNotificationHelper.playBeepSuccess()
-            Toast.makeText(requireContext(), "Laporan Eksekutif Admin (PDF) berhasil diunduh!", Toast.LENGTH_SHORT).show()
+            val pdfFile = PdfReportHelper.generateAdminReport(requireContext())
+            if (pdfFile != null && pdfFile.exists()) {
+                PdfReportHelper.showDownloadSuccessDialog(
+                    requireContext(),
+                    pdfFile,
+                    "Laporan Eksekutif Admin Mayora"
+                )
+            } else {
+                Toast.makeText(requireContext(), "Gagal membuat dokumen PDF laporan.", Toast.LENGTH_SHORT).show()
+            }
         }
 
         btnAdminSyncCloud.setOnClickListener {
