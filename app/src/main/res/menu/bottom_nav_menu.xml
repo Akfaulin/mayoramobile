@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_catalog"
+        android:icon="@drawable/ic_nav_catalog"
+        android:title="Katalog &amp; Diskon" />
+
+    <item
+        android:id="@+id/nav_orders"
+        android:icon="@drawable/ic_nav_orders"
+        android:title="Pesanan" />
+
+    <item
+        android:id="@+id/nav_courier"
+        android:icon="@drawable/ic_nav_courier"
+        android:title="Kurir POD" />
+
+    <item
+        android:id="@+id/nav_iot"
+        android:icon="@drawable/ic_nav_iot"
+        android:title="IoT &amp; Gudang" />
+
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_nav_profile"
+        android:title="Profil &amp; Ujian" />
+</menu>

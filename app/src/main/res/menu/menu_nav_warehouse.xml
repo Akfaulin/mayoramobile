@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_warehouse_dashboard"
+        android:icon="@drawable/ic_dashboard"
+        android:title="Dashboard" />
+
+    <item
+        android:id="@+id/nav_warehouse_stock"
+        android:icon="@drawable/ic_inventory"
+        android:title="Stok" />
+
+    <item
+        android:id="@+id/nav_warehouse_picking"
+        android:icon="@drawable/ic_package"
+        android:title="Packing" />
+
+    <item
+        android:id="@+id/nav_warehouse_shipping"
+        android:icon="@drawable/ic_fleet"
+        android:title="Pengiriman" />
+
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_nav_profile"
+        android:title="Profil" />
+</menu>

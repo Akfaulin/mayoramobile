@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/menu_refresh"
+        android:title="Muat Ulang"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_scan_qr"
+        android:title="Pindai Resi (QR Code)"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_profile"
+        android:title="Profil Akun"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_logout"
+        android:title="Keluar (Logout)"
+        app:showAsAction="never" />
+</menu>

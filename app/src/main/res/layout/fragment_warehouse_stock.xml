@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/bg_porcelain">
+
+    <!-- Warehouse Stock Header Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="12dp"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="3dp"
+        app:strokeColor="@color/slate_200"
+        app:strokeWidth="1dp"
+        app:cardBackgroundColor="@color/white">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="🏭 Inventori Stok Gudang Mayora"
+                    android:textColor="@color/slate_900"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Gudang Kediri"
+                    android:textColor="@color/slate_700"
+                    android:textSize="11sp"
+                    android:background="@drawable/bg_stat_card"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="3dp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Kelola inventori, penyesuaian stok masuk/keluar, dan restock pabrik"
+                android:textColor="@color/slate_500"
+                android:textSize="11sp"
+                android:layout_marginTop="2dp" />
+
+            <!-- Stats Bar -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_stat_card"
+                    android:padding="8dp"
+                    android:gravity="center">
+                    <TextView
+                        android:id="@+id/tvStockTotalSku"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="22"
+                        android:textColor="@color/slate_800"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Total SKU"
+                        android:textColor="@color/slate_500"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_stat_card"
+                    android:padding="8dp"
+                    android:gravity="center">
+                    <TextView
+                        android:id="@+id/tvStockTotalUnits"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="2.840"
+                        android:textColor="@color/emerald_600"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Karton Ready"
+                        android:textColor="@color/slate_500"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_stat_card"
+                    android:padding="8dp"
+                    android:gravity="center">
+                    <TextView
+                        android:id="@+id/tvStockLowCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0"
+                        android:textColor="@color/amber_600"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Stok Menipis"
+                        android:textColor="@color/slate_500"
+                        android:textSize="10sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Search Input -->
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        app:cardCornerRadius="10dp"
+        app:cardElevation="1dp"
+        app:strokeColor="@color/slate_200"
+        app:strokeWidth="1dp"
+        app:cardBackgroundColor="@color/white">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etSearchStock"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:background="@null"
+            android:hint="🔍 Cari produk atau kode SKU..."
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/slate_900"
+            android:textColorHint="@color/slate_400"
+            android:textSize="12sp" />
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Stock Category Chips -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none"
+        android:layout_marginTop="8dp"
+        android:paddingHorizontal="12dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/chipStockAll"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Semua SKU"
+                android:textColor="@color/white"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_chip_selected"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp" />
+
+            <TextView
+                android:id="@+id/chipStockCoffee"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="Coffee"
+                android:textColor="@color/slate_700"
+                android:textSize="11sp"
+                android:background="@drawable/bg_chip_unselected"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp" />
+
+            <TextView
+                android:id="@+id/chipStockCereal"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="Cereal"
+                android:textColor="@color/slate_700"
+                android:textSize="11sp"
+                android:background="@drawable/bg_chip_unselected"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp" />
+
+            <TextView
+                android:id="@+id/chipStockFood"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="Instant Food"
+                android:textColor="@color/slate_700"
+                android:textSize="11sp"
+                android:background="@drawable/bg_chip_unselected"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp" />
+
+            <TextView
+                android:id="@+id/chipStockHomecare"
+                android:layout_width="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_height="wrap_content"
+                android:text="Homecare"
+                android:textColor="@color/slate_700"
+                android:textSize="11sp"
+                android:background="@drawable/bg_chip_unselected"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="5dp" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Stock RecyclerView -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvStockList"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="8dp"
+        android:paddingHorizontal="12dp"
+        android:clipToPadding="false" />
+
+</LinearLayout>

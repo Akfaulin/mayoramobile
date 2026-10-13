@@ -1,0 +1,22 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_finance_dashboard"
+        android:icon="@drawable/ic_dashboard"
+        android:title="Dashboard" />
+
+    <item
+        android:id="@+id/nav_finance_income"
+        android:icon="@drawable/ic_nav_orders"
+        android:title="Pemasukan" />
+
+    <item
+        android:id="@+id/nav_finance_expense"
+        android:icon="@drawable/ic_report"
+        android:title="Pengeluaran" />
+
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_nav_profile"
+        android:title="Profil" />
+</menu>

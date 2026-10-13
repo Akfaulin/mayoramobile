@@ -1,0 +1,17 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_courier_tasks"
+        android:icon="@drawable/ic_nav_courier"
+        android:title="Tugas Kirim" />
+
+    <item
+        android:id="@+id/nav_courier_report"
+        android:icon="@drawable/ic_report"
+        android:title="Laporan DO" />
+
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_nav_profile"
+        android:title="Profil" />
+</menu>

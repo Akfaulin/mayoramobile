@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_admin_dashboard"
+        android:icon="@drawable/ic_dashboard"
+        android:title="Overview" />
+
+    <item
+        android:id="@+id/nav_admin_products"
+        android:icon="@drawable/ic_nav_catalog"
+        android:title="Master Produk" />
+
+    <item
+        android:id="@+id/nav_admin_orders"
+        android:icon="@drawable/ic_nav_orders"
+        android:title="Semua Pesanan" />
+
+    <item
+        android:id="@+id/nav_admin_resellers"
+        android:icon="@drawable/ic_fleet"
+        android:title="Reseller &amp; Armada" />
+
+    <item
+        android:id="@+id/nav_profile"
+        android:icon="@drawable/ic_nav_profile"
+        android:title="Profil" />
+</menu>
