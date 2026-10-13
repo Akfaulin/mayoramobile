@@ -266,3 +266,9 @@ Sistem **Mayora Mobile Lanjut** telah berhasil diselaraskan secara menyeluruh de
 1. **Dokumen SRS Kelompok 3 UTS**: Seluruh alur kalkulasi kemitraan, validasi transaksi, dan tahapan tugas kurir telah memenuhi spesifikasi kebutuhan.
 2. **Platform Web Mayora Integrasi**: Menggunakan data produk asli Supabase, tabel transaksi yang sama, format mata uang, serta integrasi gateway Midtrans dan Fonnte WhatsApp yang identik.
 3. **Kualitas Tampilan Mobile**: Bebas dari tabrakan status bar, bebas karakter rusak (*mojibake*), responsif di layar sentuh portrait, dan menyediakan alur kerja terpadu bagi seluruh pengguna ekosistem Mayora.
+
+---
+
+## 11. TIM PENGEMBANG & KONTRIBUTOR
+- **Akfaulin Nuha** ([@Akfaulin](https://github.com/Akfaulin)) - *Repository Owner & Lead Developer*
+- **Ali Shofwan / Shafw00n** ([@Shafw00n](https://github.com/Shafw00n)) - *Core Contributor & Mobile UI/UX Specialist*

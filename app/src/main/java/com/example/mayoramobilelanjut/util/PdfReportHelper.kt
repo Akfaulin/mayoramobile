@@ -497,11 +497,16 @@ object PdfReportHelper {
 
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, "application/pdf")
+                clipData = android.content.ClipData.newRawUri("PDF", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
 
-            context.startActivity(Intent.createChooser(intent, "Buka Laporan PDF Mayora dengan"))
+            val chooser = Intent.createChooser(intent, "Buka Laporan PDF Mayora dengan").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
         } catch (e: Exception) {
             Toast.makeText(context, "Gagal membuka PDF viewer: ${e.message}", Toast.LENGTH_LONG).show()
         }
@@ -521,12 +526,17 @@ object PdfReportHelper {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newRawUri("PDF", uri)
                 putExtra(Intent.EXTRA_SUBJECT, "Laporan Resmi Mayora Mobile")
                 putExtra(Intent.EXTRA_TEXT, "Berikut adalah lampiran dokumen PDF Laporan Resmi dari PT Mayora Indah Tbk.")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
 
-            context.startActivity(Intent.createChooser(intent, "Bagikan Laporan PDF Mayora"))
+            val chooser = Intent.createChooser(intent, "Bagikan Laporan PDF Mayora").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(chooser)
         } catch (e: Exception) {
             Toast.makeText(context, "Gagal membagikan PDF: ${e.message}", Toast.LENGTH_LONG).show()
         }
@@ -536,9 +546,10 @@ object PdfReportHelper {
      * Dialog Sukses Pengunduhan PDF dengan opsi Buka & Bagikan
      */
     fun showDownloadSuccessDialog(context: Context, file: File, title: String) {
-        val dialog = AlertDialog.Builder(context)
-            .setTitle("📄 $title Berhasil Diunduh")
-            .setMessage("Dokumen PDF berhasil dibuat dan disimpan di folder Unduhan:\n\n📂 /Download/${file.name}\n\nUkuran file: ${file.length() / 1024} KB\n\nApakah Anda ingin langsung membuka dokumen sekarang?")
+        val sizeKb = (file.length() / 1024).coerceAtLeast(1)
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle("📄 Laporan Berhasil Diunduh")
+            .setMessage("Dokumen PDF $title telah selesai dibuat dan tersimpan di folder Unduhan:\n\n📂 /Download/${file.name}\n⚖️ Ukuran file: $sizeKb KB\n\nApakah Anda ingin langsung membuka atau membagikan dokumen ini?")
             .setPositiveButton("Buka Dokumen") { _, _ ->
                 openPdf(context, file)
             }
@@ -546,10 +557,7 @@ object PdfReportHelper {
                 sharePdf(context, file)
             }
             .setNegativeButton("Tutup", null)
-            .create()
-
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.show()
+            .show()
     }
 
     private fun translateStatus(status: String?): String {
