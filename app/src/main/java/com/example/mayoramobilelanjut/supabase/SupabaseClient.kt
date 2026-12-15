@@ -277,7 +277,12 @@ object SupabaseClient {
         val supabaseUrl = session.getSupabaseUrl()
 
         val payload = mapOf(
-            "shipping_status" to "shipped"
+            "shipping_status" to "issue",
+            "payment_proof_url" to gson.toJson(mapOf(
+                "type" to "ISSUE_PACKET",
+                "issue_type" to issueType,
+                "issue_notes" to notes
+            ))
         )
 
         val json = gson.toJson(payload)
@@ -478,6 +483,40 @@ object SupabaseClient {
                 } else {
                     val errBody = response.body?.string() ?: ""
                     Handler(Looper.getMainLooper()).post { onError("Tambah produk HTTP " + response.code + ": " + errBody) }
+                }
+            }
+        })
+    }
+
+    /**
+     * Delete product in Supabase table 'products'
+     */
+    fun deleteProduct(
+        context: Context,
+        productId: Long,
+        onSuccess: () -> Unit = {},
+        onError: (String) -> Unit = {}
+    ) {
+        val session = SessionManager(context)
+        val supabaseUrl = session.getSupabaseUrl()
+
+        val request = Request.Builder()
+            .url(supabaseUrl + "/rest/v1/products?id=eq." + productId)
+            .headers(getHeaders(session))
+            .delete()
+            .build()
+
+        httpClient.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                Handler(Looper.getMainLooper()).post { onError("Gagal hapus produk di Supabase: " + e.message) }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (response.isSuccessful) {
+                    Handler(Looper.getMainLooper()).post { onSuccess() }
+                } else {
+                    val errBody = response.body?.string() ?: ""
+                    Handler(Looper.getMainLooper()).post { onError("Hapus produk HTTP " + response.code + ": " + errBody) }
                 }
             }
         })

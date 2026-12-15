@@ -19,6 +19,7 @@ class ProductAdapter(
 
     var isAdmin: Boolean = false
     var onEditProductListener: ((Product) -> Unit)? = null
+    var onDeleteProductListener: ((Product) -> Unit)? = null
 
     private var productList: List<Product> = emptyList()
     private val quantityMap = mutableMapOf<Long, Int>()
@@ -55,27 +56,39 @@ class ProductAdapter(
         private val btnPlus: MaterialButton = itemView.findViewById(R.id.btnPlus)
         private val btnAddToCart: MaterialButton = itemView.findViewById(R.id.btnAddToCart)
         private val layoutCartControls: View = itemView.findViewById(R.id.layoutCartControls)
+        private val layoutAdminProductActions: View? = itemView.findViewById(R.id.layoutAdminProductActions)
         private val btnEditProduct: MaterialButton = itemView.findViewById(R.id.btnEditProduct)
+        private val btnDeleteProduct: MaterialButton? = itemView.findViewById(R.id.btnDeleteProduct)
 
         fun bind(product: Product) {
             tvProductName.text = product.name
-            tvCategoryBadge.text = product.category
-            tvProductSkuStock.text = "SKU: ${product.sku} · Stok: ${product.stock} Ctn"
+            tvCategoryBadge.text = product.category.ifBlank { "Produk Mayora" }
+            val displaySku = product.sku.ifBlank { "MYR-%04d".format(product.id) }
+            tvProductSkuStock.text = "SKU: $displaySku · Stok: ${product.stock} Ctn"
             tvProductPrice.text = FormatUtils.formatRupiah(product.price)
-            tvWeightPerUnit.text = "Berat: ${product.weight_per_unit} kg / unit"
+            val w = product.effectiveWeightKg
+            val formattedWeight = String.format(java.util.Locale.US, "%.2f", w).trimEnd('0').trimEnd('.')
+            tvWeightPerUnit.text = "Berat: $formattedWeight kg / unit"
 
             if (isAdmin) {
                 layoutCartControls.visibility = View.GONE
+                layoutAdminProductActions?.visibility = View.VISIBLE
                 btnEditProduct.visibility = View.VISIBLE
+                btnDeleteProduct?.visibility = View.VISIBLE
                 btnEditProduct.setOnClickListener {
                     onEditProductListener?.invoke(product)
+                }
+                btnDeleteProduct?.setOnClickListener {
+                    onDeleteProductListener?.invoke(product)
                 }
                 itemView.setOnClickListener {
                     onEditProductListener?.invoke(product)
                 }
             } else {
                 layoutCartControls.visibility = View.VISIBLE
+                layoutAdminProductActions?.visibility = View.GONE
                 btnEditProduct.visibility = View.GONE
+                btnDeleteProduct?.visibility = View.GONE
                 itemView.setOnClickListener(null)
 
                 val currentQty = quantityMap[product.id] ?: 1

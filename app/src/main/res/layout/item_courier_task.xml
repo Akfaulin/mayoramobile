@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/cardTaskRoot"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
@@ -14,28 +15,37 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Top Line: Calculation Code & Status Badge -->
+        <!-- Top Line: Store Checkbox, Store Name & Status Badge -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
+            <CheckBox
+                android:id="@+id/cbSelectOrder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:visibility="gone" />
+
             <TextView
-                android:id="@+id/tvOrderCode"
+                android:id="@+id/tvStoreName"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="#CALC-202609-001"
-                android:textColor="@color/primary_red"
-                android:textSize="14sp"
+                android:text="🏪 Toko Berkah Jaya Abadi"
+                android:textColor="@color/slate_900"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvStatusBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Dalam Perjalanan"
+                android:text="Siap Diantar"
                 android:textColor="@color/blue_800"
                 android:background="@color/blue_50"
                 android:paddingHorizontal="10dp"
@@ -44,16 +54,16 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Store Name -->
+        <!-- Order & Item Summary Subtitle (Tap for Store Product Details) -->
         <TextView
-            android:id="@+id/tvStoreName"
+            android:id="@+id/tvOrderCode"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Toko Berkah Jaya Abadi"
-            android:textColor="@color/slate_900"
-            android:textSize="16sp"
+            android:text="3 Pesanan · Lihat Detail Barang ›"
+            android:textColor="@color/primary_red"
+            android:textSize="13sp"
             android:textStyle="bold"
-            android:layout_marginTop="8dp" />
+            android:layout_marginTop="6dp" />
 
         <!-- Destination Address -->
         <LinearLayout
@@ -91,7 +101,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="👤 Budi Santoso (081335974917)"
+                android:text="👤 Budi Santoso (081234567890)"
                 android:textColor="@color/slate_500"
                 android:textSize="12sp" />
 
@@ -195,12 +205,12 @@
             android:orientation="horizontal"
             android:layout_marginTop="12dp">
 
-            <!-- Action: Pickup dari Gudang -->
+            <!-- Action: Pickup dari Gudang / Mulai Antar -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnPickup"
                 android:layout_width="match_parent"
                 android:layout_height="46dp"
-                android:text="📦 Serah Terima dari Gudang"
+                android:text="🚀 Mulai Antar (Siap Diantar)"
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -215,7 +225,7 @@
                 android:layout_width="0dp"
                 android:layout_height="46dp"
                 android:layout_weight="1"
-                android:text="📸 Rekam Bukti (POD)"
+                android:text="🤝 Serah Terima ke Reseller (POD)"
                 android:textAllCaps="false"
                 android:textSize="13sp"
                 android:textStyle="bold"

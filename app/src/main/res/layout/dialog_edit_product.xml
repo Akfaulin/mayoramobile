@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -197,6 +202,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:inputType="numberDecimal"
+            android:digits="0123456789.,"
             android:textColor="@color/slate_900"
             android:textColorHint="@color/slate_400"
             android:textSize="14sp" />
@@ -222,9 +228,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Simpan ke Supabase"
+            android:text="Simpan Produk"
             android:textColor="@color/white"
             app:backgroundTint="@color/primary_red"
             app:cornerRadius="8dp" />
     </LinearLayout>
 </LinearLayout>
+</ScrollView>

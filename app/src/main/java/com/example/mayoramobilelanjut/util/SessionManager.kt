@@ -17,15 +17,21 @@ class SessionManager(context: Context) {
         private const val KEY_PHONE = "user_phone"
         private const val KEY_STORE_NAME = "store_name"
         private const val KEY_BASE_URL = "api_base_url"
+        private const val KEY_LAST_DEFAULT_BASE_URL = "last_default_base_url"
         private const val KEY_SUPABASE_URL = "supabase_url"
         private const val KEY_SUPABASE_KEY = "supabase_key"
         private const val KEY_SUPABASE_BUCKET = "supabase_bucket"
         private const val KEY_CHANNEL_PREF = "channel_discount_pref"
+        private const val KEY_GEMINI_API_KEY = "gemini_api_key"
+        private const val KEY_FIREBASE_DB_URL = "firebase_db_url"
+        private const val KEY_FCM_TOKEN = "fcm_token"
 
-        const val DEFAULT_BASE_URL = "http://192.168.100.110:8000/api/"
+        const val DEFAULT_BASE_URL = "http://192.168.42.24:8000/api/"
         const val DEFAULT_SUPABASE_URL = "https://bbpvnhnfwpmjslxedsfg.supabase.co"
         const val DEFAULT_SUPABASE_KEY = "sb_publishable_4yoX6q6Ax9_JIePsFPKgHQ_HStA8NYu"
         const val DEFAULT_SUPABASE_BUCKET = "mayora-storage"
+        const val DEFAULT_FIREBASE_DB_URL = "https://uas-mobile-lanjut-b63df-default-rtdb.asia-southeast1.firebasedatabase.app"
+        const val DEFAULT_GEMINI_API_KEY = "AQ.Ab8RN6LsdgAajPUzpDkgCMNcZ9NJd5XLbyogtrggnRCqXkKqiQ"
     }
 
     fun saveAuth(token: String, userId: Long, name: String, email: String, role: String, phone: String? = null, storeName: String? = null) {
@@ -67,8 +73,22 @@ class SessionManager(context: Context) {
 
     fun getBaseUrl(): String {
         val saved = pref.getString(KEY_BASE_URL, null)
-        if (saved.isNullOrEmpty() || saved.contains("10.0.2.2")) {
+        val lastDefault = pref.getString(KEY_LAST_DEFAULT_BASE_URL, null)
+        val isOldLanIp = saved != null && (
+            saved.contains("192.168.29.62") ||
+            saved.contains("192.168.100.110") ||
+            saved.contains("192.168.0.105") ||
+            saved.contains("192.168.42.10")
+        )
+        if (saved.isNullOrEmpty() || isOldLanIp || (lastDefault != DEFAULT_BASE_URL && saved == lastDefault)) {
+            editor.putString(KEY_BASE_URL, DEFAULT_BASE_URL)
+            editor.putString(KEY_LAST_DEFAULT_BASE_URL, DEFAULT_BASE_URL)
+            editor.apply()
             return DEFAULT_BASE_URL
+        }
+        if (lastDefault != DEFAULT_BASE_URL) {
+            editor.putString(KEY_LAST_DEFAULT_BASE_URL, DEFAULT_BASE_URL)
+            editor.apply()
         }
         return saved
     }
@@ -108,6 +128,44 @@ class SessionManager(context: Context) {
 
     fun setChannelDiscountPref(channel: String) {
         editor.putString(KEY_CHANNEL_PREF, channel)
+        editor.apply()
+    }
+
+    // Web Portal URL (berasal dari Laravel backend mayoramobilelanjut-web)
+    fun getWebPortalUrl(): String {
+        return getBaseUrl().removeSuffix("api/").removeSuffix("api").removeSuffix("/")
+    }
+
+    // Gemini AI API Key (UAS #14)
+    fun getGeminiApiKey(): String {
+        val saved = pref.getString(KEY_GEMINI_API_KEY, null)?.trim()
+        return if (saved.isNullOrEmpty()) DEFAULT_GEMINI_API_KEY else saved
+    }
+
+    fun setGeminiApiKey(key: String) {
+        editor.putString(KEY_GEMINI_API_KEY, key.trim())
+        editor.apply()
+    }
+
+    // Firebase Realtime DB & FCM Token (UAS #3-#6)
+    fun getFirebaseDbUrl(): String {
+        val saved = pref.getString(KEY_FIREBASE_DB_URL, null)?.trim()
+        return if (saved.isNullOrEmpty() || saved.contains("mayora-pml-default-rtdb")) {
+            DEFAULT_FIREBASE_DB_URL
+        } else {
+            saved
+        }
+    }
+
+    fun setFirebaseDbUrl(url: String) {
+        editor.putString(KEY_FIREBASE_DB_URL, url.trim().removeSuffix("/"))
+        editor.apply()
+    }
+
+    fun getFcmToken(): String = pref.getString(KEY_FCM_TOKEN, "") ?: ""
+
+    fun setFcmToken(token: String) {
+        editor.putString(KEY_FCM_TOKEN, token.trim())
         editor.apply()
     }
 

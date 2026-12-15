@@ -46,6 +46,9 @@
 
         <!-- Proof of Delivery (POD) Activity -->
         <activity
+            android:name=".ui.StoreDetailActivity"
+            android:exported="false" />
+        <activity
             android:name=".ui.PodActivity"
             android:exported="false"
             android:screenOrientation="portrait"
@@ -75,6 +78,27 @@
             android:name=".ui.QrScannerActivity"
             android:exported="false"
             android:screenOrientation="portrait" />
+
+        <!-- UAS #12: CameraX In-App POD Activity -->
+        <activity
+            android:name=".ui.CameraXPodActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- UAS #9: WebView Portal & Midtrans Invoice Activity -->
+        <activity
+            android:name=".ui.WebViewActivity"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+
+        <!-- UAS #5: Firebase Cloud Messaging Service -->
+        <service
+            android:name=".service.MayoraFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- FileProvider for Direct Camera Photo Capture -->
         <provider

@@ -19,14 +19,22 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.adapter.OrderAdapter
+import com.example.mayoramobilelanjut.api.ApiClient
+import com.example.mayoramobilelanjut.database.MayoraRepository
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
+import kotlinx.coroutines.launch
 import com.example.mayoramobilelanjut.model.Order
+import com.example.mayoramobilelanjut.model.TaskResponse
 import com.example.mayoramobilelanjut.supabase.SupabaseClient
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import com.example.mayoramobilelanjut.util.*
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -35,6 +43,7 @@ import java.util.*
 class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
 
     private lateinit var dbHelper: MayoraSqliteHelper
+    private lateinit var repository: MayoraRepository
     private lateinit var sessionManager: SessionManager
 
     private lateinit var swipeRefreshOrders: SwipeRefreshLayout
@@ -86,6 +95,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         super.onViewCreated(view, savedInstanceState)
 
         dbHelper = MayoraSqliteHelper(requireContext())
+        repository = MayoraRepository(requireContext())
         sessionManager = SessionManager(requireContext())
 
         initViews(view)
@@ -112,9 +122,13 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         tvActiveFilterIndicator = view.findViewById(R.id.tvActiveFilterIndicator)
     }
 
+    private fun isResellerRole(): Boolean {
+        return sessionManager.getUserRole().equals("reseller", ignoreCase = true)
+    }
+
     private fun setupRecyclerView() {
         rvOrders.layoutManager = LinearLayoutManager(requireContext())
-        orderAdapter = OrderAdapter(requireContext(), this)
+        orderAdapter = OrderAdapter(requireContext(), this, isReseller = isResellerRole())
         rvOrders.adapter = orderAdapter
     }
 
@@ -177,8 +191,36 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
     private fun loadOrders() {
         swipeRefreshOrders.isRefreshing = true
 
+        val api = ApiClient.getService(requireContext())
+        val call = if (isResellerRole()) {
+            api.getResellerOrders()
+        } else {
+            api.getAdminOrders(perPage = 100)
+        }
+        call.enqueue(object : Callback<TaskResponse> {
+            override fun onResponse(call: Call<TaskResponse>, response: Response<TaskResponse>) {
+                if (!isAdded) return
+                val remoteOrders = response.body()?.data
+                if (response.isSuccessful && remoteOrders != null) {
+                    swipeRefreshOrders.isRefreshing = false
+                    allOrders = remoteOrders
+                    filterOrders()
+                } else {
+                    loadFromSupabaseOrLocal()
+                }
+            }
+
+            override fun onFailure(call: Call<TaskResponse>, t: Throwable) {
+                if (!isAdded) return
+                loadFromSupabaseOrLocal()
+            }
+        })
+    }
+
+    private fun loadFromSupabaseOrLocal() {
         SupabaseClient.fetchOrders(requireContext(),
             onSuccess = { supabaseOrders ->
+                if (!isAdded) return@fetchOrders
                 swipeRefreshOrders.isRefreshing = false
                 if (supabaseOrders.isNotEmpty()) {
                     allOrders = supabaseOrders
@@ -188,6 +230,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
                 }
             },
             onError = {
+                if (!isAdded) return@fetchOrders
                 swipeRefreshOrders.isRefreshing = false
                 loadFallbackLocalOrders()
             }
@@ -195,17 +238,19 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
     }
 
     private fun loadFallbackLocalOrders() {
-        allOrders = dbHelper.getAllOrders()
-        filterOrders()
+        viewLifecycleOwner.lifecycleScope.launch {
+            allOrders = repository.getAllOrders()
+            if (isAdded) filterOrders()
+        }
     }
 
     private fun filterOrders() {
         val filteredOrders = allOrders.filter { order ->
             val matchStatus = when (currentStatusFilter.uppercase()) {
                 "ALL" -> true
-                "PENDING" -> order.payment_status == "pending" || order.payment_status == "awaiting_payment" || order.payment_status == "unpaid"
-                "PAID" -> order.payment_status == "paid" || order.status == "confirmed"
-                "DELIVERED" -> order.status == "delivered" || order.shipping_status == "delivered"
+                "PENDING" -> !order.payment_status.equals("paid", ignoreCase = true)
+                "PAID" -> order.payment_status.equals("paid", ignoreCase = true) && order.effectiveShippingStatus != "delivered"
+                "DELIVERED" -> order.effectiveShippingStatus == "delivered" || order.status.equals("delivered", ignoreCase = true)
                 else -> true
             }
 
@@ -277,7 +322,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
 
     
     override fun onCopyTrackingNumber(order: Order) {
-        val tracking = order.tracking_number ?: ("MYR-BOX-" + order.id)
+        val tracking = order.displayTrackingNumber
         val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         val clip = android.content.ClipData.newPlainText("No. Resi Mayora", tracking)
         clipboard.setPrimaryClip(clip)
@@ -286,7 +331,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
     }
 
     override fun onViewQr(order: Order) {
-        val tracking = order.tracking_number ?: ("MYR-BOX-" + order.id)
+        val tracking = order.displayTrackingNumber
         val qrBitmap = QrCodeHelper.generateQrBitmap(tracking, 512)
 
         val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_qr_view, null)
@@ -296,7 +341,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
 
         ivQr.setImageBitmap(qrBitmap)
         tvCode.text = "No. Resi: " + tracking
-        tvStore.text = "Toko: " + (order.store_name ?: "-") + " - " + (order.recipient_name ?: "-")
+        tvStore.text = "Toko: " + (order.store_name ?: "-") + " - " + order.displayRecipientName
 
         tvCode.setOnClickListener {
             onCopyTrackingNumber(order)
@@ -314,6 +359,12 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         showTrackingTimelineDialog(order)
     }
 
+    override fun onOpenOsmMap(order: Order) {
+        val intent = Intent(requireContext(), MapTrackingActivity::class.java)
+        intent.putExtra("EXTRA_ORDER", order)
+        startActivity(intent)
+    }
+
     private fun showTrackingTimelineDialog(order: Order) {
         val dialogView = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_order_tracking_timeline, null)
 
@@ -323,7 +374,7 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         val btnClose = dialogView.findViewById<MaterialButton>(R.id.btnCloseTimeline)
         val btnCopyResi = dialogView.findViewById<MaterialButton>(R.id.btnCopyResiDialog)
 
-        val tracking = order.tracking_number ?: ("MYR-BOX-" + order.id)
+        val tracking = order.displayTrackingNumber
         tvOrderCode.text = "Lacak Pesanan #" + (order.calculation_code ?: order.id.toString())
         tvResi.text = "No. Resi: " + tracking
 
@@ -354,53 +405,58 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         val tvStep6Title = dialogView.findViewById<TextView>(R.id.tvStep6Title)
         val tvStep6Desc = dialogView.findViewById<TextView>(R.id.tvStep6Desc)
 
-        when (order.status) {
-            "delivered" -> {
+        val isPaid = order.payment_status.equals("paid", ignoreCase = true)
+        val ship = order.effectiveShippingStatus
+        val stepIndex = when {
+            isPaid && ship == "delivered" -> 5
+            isPaid && ship in listOf("shipped", "in_transit") -> 4
+            isPaid && ship in listOf("packed", "ready_to_ship", "ready_to_pick") -> 3
+            isPaid -> 2
+            else -> 0
+        }
+
+        val nodes = listOf(node1, node2, node3, node4, node5, node6)
+        val lines = listOf(line1, line2, line3, line4, line5)
+        nodes.forEachIndexed { idx, v ->
+            when {
+                idx < stepIndex || (idx == 5 && stepIndex == 5) -> v.setBackgroundResource(R.drawable.bg_badge_emerald)
+                idx == stepIndex && stepIndex == 4 -> v.setBackgroundResource(R.drawable.bg_badge_blue)
+                idx == stepIndex -> v.setBackgroundResource(R.drawable.bg_badge_amber)
+                else -> v.setBackgroundResource(R.drawable.bg_chip_unselected)
+            }
+        }
+        lines.forEachIndexed { idx, line ->
+            val colorHex = if (idx < stepIndex) "#10B981" else "#CBD5E1"
+            line.setBackgroundColor(Color.parseColor(colorHex))
+        }
+
+        when {
+            stepIndex == 5 -> {
                 tvStatus.text = "Terkirim (POD)"
                 tvStatus.setBackgroundResource(R.drawable.bg_badge_emerald)
                 tvStatus.setTextColor(Color.parseColor("#059669"))
-
-                node5.setBackgroundResource(R.drawable.bg_badge_emerald)
-                line5.setBackgroundColor(Color.parseColor("#10B981"))
-                node6.setBackgroundResource(R.drawable.bg_badge_emerald)
                 tvStep6Title.setTextColor(Color.parseColor("#0F172A"))
                 tvStep6Desc.setTextColor(Color.parseColor("#059669"))
             }
-            "shipped", "in_transit" -> {
+            stepIndex == 4 -> {
                 tvStatus.text = "Dalam Antaran"
                 tvStatus.setBackgroundResource(R.drawable.bg_badge_blue)
                 tvStatus.setTextColor(Color.parseColor("#2563EB"))
-
-                node5.setBackgroundResource(R.drawable.bg_badge_blue)
-                line5.setBackgroundColor(Color.parseColor("#CBD5E1"))
-                node6.setBackgroundResource(R.drawable.bg_chip_unselected)
             }
-            "ready_to_pick", "ready" -> {
+            stepIndex == 3 -> {
                 tvStatus.text = "Siap Dikirim"
-                tvStatus.setBackgroundResource(R.drawable.bg_badge_amber)
-                tvStatus.setTextColor(Color.parseColor("#D97706"))
-
-                line4.setBackgroundColor(Color.parseColor("#CBD5E1"))
-                node5.setBackgroundResource(R.drawable.bg_chip_unselected)
-                line5.setBackgroundColor(Color.parseColor("#CBD5E1"))
-                node6.setBackgroundResource(R.drawable.bg_chip_unselected)
+                tvStatus.setBackgroundResource(R.drawable.bg_badge_blue)
+                tvStatus.setTextColor(Color.parseColor("#2563EB"))
             }
-            "picking", "processing" -> {
+            stepIndex == 2 -> {
                 tvStatus.text = "Diproses Gudang"
                 tvStatus.setBackgroundResource(R.drawable.bg_badge_amber)
                 tvStatus.setTextColor(Color.parseColor("#D97706"))
-
-                line3.setBackgroundColor(Color.parseColor("#CBD5E1"))
-                node4.setBackgroundResource(R.drawable.bg_chip_unselected)
-                line4.setBackgroundColor(Color.parseColor("#CBD5E1"))
-                node5.setBackgroundResource(R.drawable.bg_chip_unselected)
-                line5.setBackgroundColor(Color.parseColor("#CBD5E1"))
-                node6.setBackgroundResource(R.drawable.bg_chip_unselected)
             }
             else -> {
-                tvStatus.text = "Dikonfirmasi"
-                tvStatus.setBackgroundResource(R.drawable.bg_badge_amber)
-                tvStatus.setTextColor(Color.parseColor("#D97706"))
+                tvStatus.text = "Menunggu Bayar"
+                tvStatus.setBackgroundResource(R.drawable.bg_badge_rose)
+                tvStatus.setTextColor(Color.parseColor("#E11D48"))
             }
         }
 
@@ -414,6 +470,10 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
     }
 
     override fun onUploadPayment(order: Order) {
+        if (!isResellerRole()) {
+            Toast.makeText(requireContext(), "Konfirmasi pembayaran hanya dilakukan oleh Reseller.", Toast.LENGTH_SHORT).show()
+            return
+        }
         activeOrderForPayment = order
         AlertDialog.Builder(requireContext())
             .setTitle("Upload Bukti Transfer Bank")
@@ -437,9 +497,11 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
             "payment_" + order.id + ".jpg",
             onSuccess = { publicUrl ->
                 AudioNotificationHelper.playDoubleBeep()
-                dbHelper.updateOrderStatus(order.id, "confirmed")
-                SupabaseClient.updateOrderStatus(requireContext(), order.id, "confirmed", order.tracking_number)
-                loadOrders()
+                viewLifecycleOwner.lifecycleScope.launch {
+                    repository.updateOrderStatus(order.id, "confirmed")
+                    SupabaseClient.updateOrderStatus(requireContext(), order.id, "confirmed", order.tracking_number)
+                    loadOrders()
+                }
                 AlertDialog.Builder(requireContext())
                     .setTitle("Bukti Transfer Terunggah!")
                     .setMessage("File berhasil disimpan di cloud Mayora:\n\n" + publicUrl + "\n\nStatus pesanan kini Dikonfirmasi/Lunas!")
@@ -452,49 +514,88 @@ class OrdersFragment : Fragment(), OrderAdapter.OnOrderActionListener {
         )
     }
 
+    override fun onPayOrder(order: Order) {
+        if (!isResellerRole()) {
+            Toast.makeText(requireContext(), "Konfirmasi pembayaran lunas hanya tersedia di akun Reseller.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        activity?.let { act ->
+            MidtransHelper.showPaymentDialog(act, order) { paidOrder ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    repository.updateOrderPaymentStatus(paidOrder.id, "paid", "confirmed")
+                    SupabaseClient.updateOrderStatus(act, paidOrder.id, "confirmed", paidOrder.tracking_number)
+                    WhatsAppHelper.sendInvoiceNotification(act, paidOrder, paidOrder.recipient_phone)
+                    loadOrders()
+                }
+            }
+        }
+    }
+
     override fun onViewOrderDetail(order: Order) {
+        val phoneSuffix = if (order.displayRecipientPhone != "-") " (${order.displayRecipientPhone})" else ""
         val dialogBuilder = AlertDialog.Builder(requireContext())
-            .setTitle("Rincian Pesanan #" + (order.calculation_code ?: ""))
+            .setTitle("Rincian Pesanan #" + (order.calculation_code ?: order.id.toString()))
             .setMessage(
-                "Toko: " + (order.store_name ?: "-") + "\n" +
-                "Penerima: " + (order.recipient_name ?: "-") + " (" + (order.recipient_phone ?: "-") + ")\n" +
-                "Alamat: " + (order.shipping_address ?: "-") + "\n" +
+                "Toko: " + (order.store_name ?: "Toko Reseller") + "\n" +
+                "Penerima: " + order.displayRecipientName + phoneSuffix + "\n" +
+                "Alamat: " + order.displayShippingAddress + "\n" +
                 "Status Pesanan: " + order.status.uppercase() + "\n" +
                 "Status Pembayaran: " + order.payment_status.uppercase() + "\n" +
-                "Nomor Resi: " + (order.tracking_number ?: "-") + "\n" +
+                "Nomor Resi: " + order.displayTrackingNumber + "\n" +
                 "Jumlah: " + order.total_qty + " Karton\n" +
                 "Total Pembayaran: " + FormatUtils.formatRupiah(order.total) + "\n" +
-                "Waktu Order: " + (order.created_at ?: "-")
+                "Waktu Order: " + FormatUtils.formatDisplayDate(order.created_at) + " WIB"
             )
             .setPositiveButton("Tutup", null)
 
         val isPaid = order.payment_status.equals("paid", ignoreCase = true) || order.status.equals("confirmed", ignoreCase = true)
 
-        if (!isPaid) {
+        if (!isPaid && isResellerRole()) {
             dialogBuilder.setNeutralButton("Bayar Midtrans") { _, _ ->
-                activity?.let { act ->
-                    MidtransHelper.showPaymentDialog(act, order) { paidOrder ->
-                        dbHelper.updateOrderStatus(paidOrder.id, "confirmed")
-                        SupabaseClient.updateOrderStatus(act, paidOrder.id, "confirmed", paidOrder.tracking_number)
-                        WhatsAppHelper.sendInvoiceNotification(act, paidOrder, paidOrder.recipient_phone)
-                        loadOrders()
-                    }
-                }
+                onPayOrder(order)
             }
-        } else {
+        } else if (isPaid) {
             dialogBuilder.setNeutralButton("Kirim Invoice WA") { _, _ ->
                 WhatsAppHelper.sendInvoiceNotification(requireContext(), order, order.recipient_phone)
             }
         }
 
+        dialogBuilder.setNegativeButton("🗺️ Peta OSM") { _, _ ->
+            onOpenOsmMap(order)
+        }
         dialogBuilder.show()
     }
 
     override fun onUpdateStatus(order: Order, newStatus: String) {
-        dbHelper.updateOrderStatus(order.id, newStatus)
-        SupabaseClient.updateOrderStatus(requireContext(), order.id, newStatus, order.tracking_number)
-        AudioNotificationHelper.playBeepSuccess()
-        loadOrders()
-        Toast.makeText(requireContext(), "Status pesanan #" + (order.calculation_code ?: "") + " diperbarui ke " + newStatus + "!", Toast.LENGTH_SHORT).show()
+        viewLifecycleOwner.lifecycleScope.launch {
+            repository.updateOrderStatus(order.id, newStatus)
+            SupabaseClient.updateOrderStatus(requireContext(), order.id, newStatus, order.tracking_number)
+            AudioNotificationHelper.playBeepSuccess()
+            loadOrders()
+            Toast.makeText(requireContext(), "Status pesanan #" + (order.calculation_code ?: "") + " diperbarui via Coroutine ke " + newStatus + "!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onDeleteOrder(order: Order) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Hapus Pesanan #${order.calculation_code ?: order.id}?")
+            .setMessage("Data pesanan ini akan dihapus dari database lokal menggunakan Kotlin Coroutines (Dispatchers.IO).")
+            .setPositiveButton("Hapus") { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val deleted = repository.deleteOrder(order.id)
+                    if (isAdded) {
+                        AudioNotificationHelper.playBeepSuccess()
+                        Toast.makeText(
+                            requireContext(),
+                            if (deleted > 0) "Pesanan dihapus (Coroutine DELETE)" else "Pesanan remote dihapus dari tampilan lokal",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        allOrders = allOrders.filterNot { it.id == order.id }
+                        filterOrders()
+                    }
+                }
+            }
+            .setNegativeButton("Batal", null)
+            .show()
     }
 }

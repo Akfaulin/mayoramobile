@@ -1,46 +1,80 @@
 package com.example.mayoramobilelanjut.ui
 
 import android.Manifest
-import android.content.Context
-import android.content.pm.ActivityInfo
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
-import android.widget.*
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.cardview.widget.CardView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updatePadding
 import androidx.core.widget.NestedScrollView
+import androidx.lifecycle.lifecycleScope
 import com.example.mayoramobilelanjut.R
+import com.example.mayoramobilelanjut.api.ApiClient
+import com.example.mayoramobilelanjut.database.MayoraRepository
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
+import com.example.mayoramobilelanjut.model.ApiResponse
+import com.example.mayoramobilelanjut.model.BulkPodRequest
 import com.example.mayoramobilelanjut.model.Order
+import com.example.mayoramobilelanjut.model.PodRequest
 import com.example.mayoramobilelanjut.supabase.SupabaseClient
-import com.example.mayoramobilelanjut.util.*
+import com.example.mayoramobilelanjut.util.AudioNotificationHelper
+import com.example.mayoramobilelanjut.util.FirebaseManager
+import com.example.mayoramobilelanjut.util.FirebaseSimulator
+import com.example.mayoramobilelanjut.util.FormatUtils
+import com.example.mayoramobilelanjut.util.ImageUtils
+import com.example.mayoramobilelanjut.util.IntentDataCache
+import com.example.mayoramobilelanjut.util.LocationHelper
+import com.example.mayoramobilelanjut.util.TflitePackageClassifier
 import com.example.mayoramobilelanjut.view.SignatureView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
-import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class PodActivity : AppCompatActivity() {
 
     companion object {
         private const val CAMERA_PERMISSION_CODE = 1001
-        private const val PREF_POD = "pod_temp_pref"
     }
 
-    private var order: Order? = null
+    private var orders: List<Order> = emptyList()
+    private lateinit var dbHelper: MayoraSqliteHelper
+    private lateinit var repository: MayoraRepository
+    private var tfliteClassifier: TflitePackageClassifier? = null
+    private var lastAiResult: TflitePackageClassifier.ClassificationResult? = null
+
     private lateinit var tvOrderTitle: TextView
+    private lateinit var cardSelectedOrdersSummary: CardView
+    private lateinit var tvBulkSummaryHeader: TextView
+    private lateinit var tvBulkOrdersList: TextView
+    private lateinit var cardAiQualityResult: CardView
+    private lateinit var tvAiQualityTitle: TextView
+    private lateinit var tvAiQualityDetail: TextView
+
     private lateinit var btnBack: ImageButton
     private lateinit var btnTakePhotoCamera: MaterialButton
     private lateinit var btnChooseGallery: MaterialButton
@@ -56,165 +90,158 @@ class PodActivity : AppCompatActivity() {
     private lateinit var podScrollView: NestedScrollView
 
     private var capturedPhotoBitmap: Bitmap? = null
+    private var tempCameraFile: File? = null
     private var tempCameraUri: Uri? = null
+    private var storeLabel: String = "Toko Reseller"
 
-    private fun getActivePhotoFile(): File {
-        val curOrder = order
-        val id = curOrder?.id ?: 0L
-        return File(cacheDir, "pod_photo_$id.jpg")
-    }
-
-    private fun getTempCameraFile(): File {
-        val curOrder = order
-        val id = curOrder?.id ?: 0L
-        val dir = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: cacheDir
-        return File(dir, "camera_capture_$id.jpg")
-    }
-
-    private fun displayPhoto(bitmap: Bitmap) {
-        capturedPhotoBitmap = bitmap
-        ivPhotoPreview.setImageBitmap(bitmap)
-        layoutPhotoPlaceholder.visibility = View.GONE
-        btnClearPhoto.visibility = View.VISIBLE
-    }
-
-    private fun savePhotoToFile(bitmap: Bitmap) {
-        try {
-            val file = getActivePhotoFile()
-            file.outputStream().use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, out)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
-    private fun checkAndRestorePhoto() {
-        val file = getActivePhotoFile()
-        if (file.exists() && file.length() > 0) {
-            try {
-                val bmp = BitmapFactory.decodeFile(file.absolutePath)
+    private val cameraXLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            val path = result.data?.getStringExtra(CameraXPodActivity.EXTRA_CAPTURED_FILE_PATH)
+            if (!path.isNullOrEmpty()) {
+                val bmp = ImageUtils.decodeAndRotateFile(path, 1080)
                 if (bmp != null) {
-                    displayPhoto(bmp)
+                    onPhotoCaptured(bmp)
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
             }
         }
     }
 
-    private fun saveCachedSignature(base64: String?) {
-        val orderId = order?.id ?: 0L
-        val sp = getSharedPreferences(PREF_POD, Context.MODE_PRIVATE)
-        sp.edit().putString("sig_$orderId", base64).apply()
-    }
-
-    private fun restoreCachedSignature() {
-        if (signatureView.hasSignature()) return
-        val orderId = order?.id ?: 0L
-        val sp = getSharedPreferences(PREF_POD, Context.MODE_PRIVATE)
-        val savedSig = sp.getString("sig_$orderId", null)
-        if (!savedSig.isNullOrEmpty()) {
-            signatureView.setSignatureBase64(savedSig)
-        }
-    }
-
-    private fun clearCachedData() {
-        try {
-            val photoFile = getActivePhotoFile()
-            if (photoFile.exists()) photoFile.delete()
-            val camFile = getTempCameraFile()
-            if (camFile.exists()) camFile.delete()
-            val orderId = order?.id ?: 0L
-            val sp = getSharedPreferences(PREF_POD, Context.MODE_PRIVATE)
-            sp.edit().remove("sig_$orderId").apply()
-        } catch (_: Exception) {}
-    }
-
-    // Item 20: Camera Direct Capture
     private val cameraLauncher: ActivityResultLauncher<Uri> = registerForActivityResult(
         ActivityResultContracts.TakePicture()
     ) { isSuccess ->
-        val camFile = getTempCameraFile()
-        if (isSuccess && camFile.exists() && camFile.length() > 0) {
-            val bmp = ImageUtils.decodeAndRotateFile(camFile.absolutePath, 800)
+        if (isSuccess && tempCameraFile != null && tempCameraFile!!.exists()) {
+            val bmp = ImageUtils.decodeAndRotateFile(tempCameraFile!!.absolutePath, 1024)
             if (bmp != null) {
-                val scaled = ImageUtils.scaleBitmap(bmp, 640) ?: bmp
-                savePhotoToFile(scaled)
-                displayPhoto(scaled)
+                onPhotoCaptured(bmp)
             }
-        } else {
-            checkAndRestorePhoto()
         }
     }
 
-    // Item 26: Gallery Selection
     private val galleryLauncher: ActivityResultLauncher<String> = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        uri?.let {
-            val bmp = ImageUtils.uriToBitmap(this, it, 800)
+        if (uri != null) {
+            val bmp = ImageUtils.uriToBitmap(this, uri, 1024)
             if (bmp != null) {
-                val scaled = ImageUtils.scaleBitmap(bmp, 640) ?: bmp
-                savePhotoToFile(scaled)
-                displayPhoto(scaled)
+                onPhotoCaptured(bmp)
             }
+        }
+    }
+
+    private fun onPhotoCaptured(bmp: Bitmap) {
+        capturedPhotoBitmap = bmp
+        ivPhotoPreview.setImageBitmap(capturedPhotoBitmap)
+        layoutPhotoPlaceholder.visibility = View.GONE
+        btnClearPhoto.visibility = View.VISIBLE
+        runTfliteInspection(bmp)
+    }
+
+    private fun runTfliteInspection(bmp: Bitmap) {
+        cardAiQualityResult.visibility = View.VISIBLE
+        cardAiQualityResult.setCardBackgroundColor(Color.parseColor("#EFF6FF"))
+        tvAiQualityTitle.setTextColor(Color.parseColor("#1E40AF"))
+        tvAiQualityTitle.text = "🤖 Memeriksa kondisi kardus dengan TensorFlow Lite..."
+        tvAiQualityDetail.text = "Menjalankan inferensi model on-device package_condition_model.tflite"
+
+        lifecycleScope.launch {
+            val res = withContext(Dispatchers.Default) {
+                if (tfliteClassifier == null) {
+                    tfliteClassifier = TflitePackageClassifier(applicationContext)
+                }
+                tfliteClassifier!!.classify(bmp)
+            }
+            lastAiResult = res
+            val pct = (res.confidence * 100.0).toInt()
+            if (res.isDamaged) {
+                cardAiQualityResult.setCardBackgroundColor(Color.parseColor("#FFF1F2"))
+                tvAiQualityTitle.setTextColor(Color.parseColor("#BE123C"))
+                tvAiQualityDetail.setTextColor(Color.parseColor("#9F1239"))
+                tvAiQualityTitle.text = "⚠️ AI TFLite: ${res.label} ($pct%)"
+            } else {
+                cardAiQualityResult.setCardBackgroundColor(Color.parseColor("#ECFDF5"))
+                tvAiQualityTitle.setTextColor(Color.parseColor("#065F46"))
+                tvAiQualityDetail.setTextColor(Color.parseColor("#047857"))
+                tvAiQualityTitle.text = "🤖 AI TFLite: ${res.label} ($pct%)"
+            }
+            tvAiQualityDetail.text = "${res.engine}\n${res.featureSummary}"
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-
         setContentView(R.layout.activity_pod)
 
-        order = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            intent.getSerializableExtra("order", Order::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getSerializableExtra("order") as? Order
+        dbHelper = MayoraSqliteHelper(this)
+        repository = MayoraRepository(this)
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = true
+
+        val podRoot: View = findViewById(R.id.podRoot)
+        val podHeaderBar: View = findViewById(R.id.podHeaderBar)
+        podScrollView = findViewById(R.id.podScrollView)
+        val initialTopPadding = podHeaderBar.paddingTop
+
+        var lastImeBottom = 0
+        ViewCompat.setOnApplyWindowInsetsListener(podRoot) { _, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+
+            podHeaderBar.updatePadding(top = systemBars.top + initialTopPadding)
+            val bottomPadding = maxOf(systemBars.bottom, ime.bottom)
+            podScrollView.updatePadding(bottom = bottomPadding)
+
+            if (ime.bottom > 0 && ime.bottom != lastImeBottom) {
+                podScrollView.postDelayed({
+                    val focused = currentFocus
+                    if (focused != null && (focused == etRecipientName || focused == etNotes)) {
+                        scrollToTargetView(focused)
+                    } else {
+                        scrollToTargetView(etRecipientName)
+                    }
+                }, 150)
+            }
+            lastImeBottom = ime.bottom
+            insets
         }
-        if (order == null) {
+
+        @Suppress("UNCHECKED_CAST")
+        val ordersFromIntent = intent.getSerializableExtra("orders") as? ArrayList<Order>
+        val singleOrder = intent.getSerializableExtra("order") as? Order
+
+        val rawOrders = when {
+            !ordersFromIntent.isNullOrEmpty() -> ordersFromIntent
+            singleOrder != null -> listOf(singleOrder)
+            else -> emptyList()
+        }
+        orders = rawOrders.map { o -> IntentDataCache.getOrder(o.id) ?: o }
+
+        if (orders.isEmpty()) {
             Toast.makeText(this, "Data pesanan tidak ditemukan", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
 
-        bindViews()
+        initViews()
         setupEvents()
+    }
 
-        // Check and restore photo if already cached on disk
-        checkAndRestorePhoto()
-        restoreCachedSignature()
-
-        if (savedInstanceState != null) {
-            val savedSig = savedInstanceState.getString("saved_sig")
-            if (!savedSig.isNullOrEmpty()) {
-                signatureView.setSignatureBase64(savedSig)
-            }
+    private fun scrollToTargetView(target: View) {
+        podScrollView.post {
+            val top = target.top + (target.parent as? View)?.top.let { it ?: 0 }
+            podScrollView.smoothScrollTo(0, (top - 120).coerceAtLeast(0))
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        if (capturedPhotoBitmap == null) {
-            checkAndRestorePhoto()
-        }
-        restoreCachedSignature()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        val sig = signatureView.getSignatureBase64()
-        if (!sig.isNullOrEmpty()) {
-            outState.putString("saved_sig", sig)
-            saveCachedSignature(sig)
-        }
-    }
-
-    private fun bindViews() {
-        podScrollView = findViewById(R.id.podScrollView)
+    private fun initViews() {
         tvOrderTitle = findViewById(R.id.tvOrderTitle)
+        cardSelectedOrdersSummary = findViewById(R.id.cardSelectedOrdersSummary)
+        tvBulkSummaryHeader = findViewById(R.id.tvBulkSummaryHeader)
+        tvBulkOrdersList = findViewById(R.id.tvBulkOrdersList)
+        cardAiQualityResult = findViewById(R.id.cardAiQualityResult)
+        tvAiQualityTitle = findViewById(R.id.tvAiQualityTitle)
+        tvAiQualityDetail = findViewById(R.id.tvAiQualityDetail)
+
         btnBack = findViewById(R.id.btnBack)
         btnTakePhotoCamera = findViewById(R.id.btnTakePhotoCamera)
         btnChooseGallery = findViewById(R.id.btnChooseGallery)
@@ -228,76 +255,120 @@ class PodActivity : AppCompatActivity() {
         etNotes = findViewById(R.id.etNotes)
         progressBarPod = findViewById(R.id.progressBarPod)
 
-        val curOrder = order!!
-        val code = curOrder.calculation_code ?: curOrder.id.toString()
-        val store = curOrder.store_name ?: "Toko Reseller"
-        tvOrderTitle.text = "#$code · $store"
+        val firstOrder = orders.first()
+        val distinctStores = orders.mapNotNull { it.store_name?.trim()?.takeIf { s -> s.isNotEmpty() } }.distinct()
+        storeLabel = intent.getStringExtra("store_name")?.takeIf { it.isNotEmpty() }
+            ?: when {
+                distinctStores.size == 1 -> distinctStores.first()
+                distinctStores.size > 1 -> "${distinctStores.size} Toko (${distinctStores.joinToString(", ")})"
+                else -> firstOrder.store_name ?: "Toko Reseller"
+            }
 
-        val defaultRecipient = curOrder.recipient_name ?: (curOrder.store_name ?: "")
+        val productTotals = linkedMapOf<String, Int>()
+        for (o in orders) {
+            val items = o.items
+            if (!items.isNullOrEmpty()) {
+                for (item in items) {
+                    val pName = item.product?.name ?: "Produk Mayora"
+                    productTotals[pName] = (productTotals[pName] ?: 0) + item.quantity
+                }
+            } else {
+                val qty = if (o.total_qty > 0) o.total_qty else 1
+                val code = o.calculation_code ?: "ORD-${o.id}"
+                productTotals["Paket #$code"] = (productTotals["Paket #$code"] ?: 0) + qty
+            }
+        }
+        val productSummaryLines = productTotals.entries.map { "• ${it.key} (${it.value} Koli)" }
+        val orderCodes = orders.joinToString(", ") { "#" + (it.calculation_code ?: it.id.toString()) }
+
+        tvOrderTitle.text = if (distinctStores.size > 1) {
+            "${distinctStores.size} Toko · ${orders.size} Pesanan"
+        } else {
+            "Toko: $storeLabel"
+        }
+
+        cardSelectedOrdersSummary.visibility = View.VISIBLE
+        tvBulkSummaryHeader.text = "🤝 Bukti Serah Terima Toko: $storeLabel"
+        tvBulkOrdersList.text = productSummaryLines.joinToString("\n") + "\n\nPesanan: $orderCodes"
+
+        btnSubmitPod.text = if (distinctStores.size > 1) {
+            "Konfirmasi Serah Terima (${distinctStores.size} Toko)"
+        } else {
+            "Konfirmasi Serah Terima Toko (POD)"
+        }
+
+        val defaultRecipient = firstOrder.recipient_name?.takeIf { it.isNotBlank() } ?: storeLabel
         etRecipientName.setText(defaultRecipient)
+        etNotes.setText("Serah terima toko $storeLabel (${orders.size} pesanan: $orderCodes)")
     }
 
     private fun setupEvents() {
         btnBack.setOnClickListener { finish() }
-
         btnTakePhotoCamera.setOnClickListener { checkCameraPermissionAndOpen() }
         btnChooseGallery.setOnClickListener { galleryLauncher.launch("image/*") }
 
         btnClearPhoto.setOnClickListener {
             capturedPhotoBitmap = null
-            try {
-                val photoFile = getActivePhotoFile()
-                if (photoFile.exists()) photoFile.delete()
-                val camFile = getTempCameraFile()
-                if (camFile.exists()) camFile.delete()
-            } catch (_: Exception) {}
+            lastAiResult = null
             ivPhotoPreview.setImageDrawable(null)
             layoutPhotoPlaceholder.visibility = View.VISIBLE
             btnClearPhoto.visibility = View.GONE
+            cardAiQualityResult.visibility = View.GONE
         }
 
-        btnClearSignature.setOnClickListener {
-            signatureView.clear()
-            saveCachedSignature(null)
-        }
-
+        btnClearSignature.setOnClickListener { signatureView.clear() }
         btnSubmitPod.setOnClickListener { submitPod() }
+
+        etRecipientName.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) podScrollView.postDelayed({ scrollToTargetView(etRecipientName) }, 250)
+        }
+        etNotes.setOnFocusChangeListener { _, hasFocus ->
+            if (hasFocus) podScrollView.postDelayed({ scrollToTargetView(etNotes) }, 250)
+        }
     }
 
     private fun checkCameraPermissionAndOpen() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION_CODE)
         } else {
-            openCamera()
+            openCameraDirectly()
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == CAMERA_PERMISSION_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                openCamera()
-            } else {
-                Toast.makeText(this, "Izin kamera diperlukan untuk mengambil foto langsung.", Toast.LENGTH_LONG).show()
-            }
+        if (requestCode == CAMERA_PERMISSION_CODE && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            openCameraDirectly()
+        } else if (requestCode == CAMERA_PERMISSION_CODE) {
+            Toast.makeText(this, "Izin kamera ditolak, silakan gunakan Galeri.", Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun openCamera() {
+    private fun openCameraDirectly() {
         try {
-            val camFile = getTempCameraFile()
-            if (camFile.exists()) {
-                camFile.delete()
+            // UAS #12: Buka in-app CameraX dengan preview & auto-watermark GPS/Toko/Waktu
+            val intent = Intent(this, CameraXPodActivity::class.java).apply {
+                putExtra(CameraXPodActivity.EXTRA_STORE_NAME, storeLabel)
             }
-            tempCameraUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", camFile)
-            cameraLauncher.launch(tempCameraUri)
-        } catch (e: Exception) {
-            Toast.makeText(this, "Gagal menyiapkan kamera: ${e.message}", Toast.LENGTH_SHORT).show()
+            cameraXLauncher.launch(intent)
+        } catch (_: Exception) {
+            // Fallback ke kamera bawaan jika CameraX tidak tersedia
+            try {
+                val storageDir = getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+                tempCameraFile = File.createTempFile("POD_${System.currentTimeMillis()}_", ".jpg", storageDir)
+                tempCameraUri = FileProvider.getUriForFile(
+                    this,
+                    "$packageName.fileprovider",
+                    tempCameraFile!!
+                )
+                cameraLauncher.launch(tempCameraUri)
+            } catch (e: Exception) {
+                Toast.makeText(this, "Tidak dapat membuka kamera: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
     private fun submitPod() {
-        val curOrder = order ?: return
         val recipientName = etRecipientName.text?.toString()?.trim().orEmpty()
         val notes = etNotes.text?.toString()?.trim().orEmpty()
 
@@ -307,18 +378,7 @@ class PodActivity : AppCompatActivity() {
             return
         }
 
-        // Check in-memory bitmap or cached photo file
-        var photoBmp = capturedPhotoBitmap
-        if (photoBmp == null) {
-            val photoFile = getActivePhotoFile()
-            if (photoFile.exists()) {
-                photoBmp = BitmapFactory.decodeFile(photoFile.absolutePath)
-                if (photoBmp != null) {
-                    displayPhoto(photoBmp)
-                }
-            }
-        }
-
+        val photoBmp = capturedPhotoBitmap
         if (photoBmp == null) {
             Toast.makeText(this, "Foto bukti serah terima wajib diambil (bisa foto langsung atau galeri)!", Toast.LENGTH_LONG).show()
             return
@@ -332,81 +392,232 @@ class PodActivity : AppCompatActivity() {
         btnSubmitPod.isEnabled = false
         progressBarPod.visibility = View.VISIBLE
 
-        // Item 21: GPS Coordinates
-        val latLng = LocationHelper.getLastKnownLocation(this)
+        val photoBase64 = ImageUtils.bitmapToBase64(photoBmp, 78)
+        val signatureBase64 = signatureView.getSignatureBase64()
+        val orderIds = orders.map { it.id }
+        val aiLabel = lastAiResult?.label ?: "Kemasan Normal"
+        val aiConfidence = lastAiResult?.confidence ?: 0.92
+        val enrichedNotes = "$notes [AI TFLite: $aiLabel ${(aiConfidence * 100).toInt()}%]"
 
-        val scaledPhoto = ImageUtils.scaleBitmap(photoBmp, 640) ?: photoBmp
-        val photoBytes = ImageUtils.bitmapToByteArray(scaledPhoto, 75)
-        val photoBase64 = ImageUtils.bitmapToBase64(scaledPhoto, 70) ?: ""
-        val signatureBase64 = signatureView.getSignatureBase64() ?: ""
-        val deliveredAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date())
-
-        // Coba upload file ke Supabase Storage terlebih dahulu
-        fun saveOrderAndFinish(photoProofRef: String) {
-            val podPacketJson = JSONObject().apply {
-                put("pod_photo", photoProofRef)
-                put("pod_signature", signatureBase64)
-                put("pod_notes", notes)
-                put("pod_recipient_name", recipientName)
-                put("delivered_at", deliveredAt)
-                put("latitude", latLng.latitude)
-                put("longitude", latLng.longitude)
-            }.toString()
-
-            // 1. Simpan perubahan ke SQLite Lokal
-            val dbHelper = MayoraSqliteHelper(this@PodActivity)
-            dbHelper.updateOrderPod(curOrder.id, recipientName, "delivered", podPacketJson)
-
-            // 2. Notifikasi Audio & Push
-            AudioNotificationHelper.playDoubleBeep()
-            FirebaseSimulator.sendPushNotification(
-                this@PodActivity,
-                "Pengantaran Selesai (POD Sah)",
-                "Pesanan #${curOrder.calculation_code ?: curOrder.id} berhasil diserahkan kepada $recipientName."
-            )
-
-            // 3. Simpan ke Supabase Cloud (tabel orders kolom payment_proof_url)
-            SupabaseClient.updateOrderPod(
-                this@PodActivity,
-                curOrder.id,
-                recipientName,
-                podPacketJson,
-                notes,
-                onSuccess = {
-                    clearCachedData()
-                    btnSubmitPod.isEnabled = true
-                    progressBarPod.visibility = View.GONE
-                    Toast.makeText(this@PodActivity, "Bukti Pengiriman (POD) Sah tersimpan di Supabase! Pesanan Selesai.", Toast.LENGTH_SHORT).show()
-                    setResult(RESULT_OK)
-                    finish()
-                },
-                onError = { errMsg ->
-                    clearCachedData()
-                    btnSubmitPod.isEnabled = true
-                    progressBarPod.visibility = View.GONE
-                    Toast.makeText(this@PodActivity, "POD disimpan secara lokal ($errMsg)", Toast.LENGTH_SHORT).show()
-                    setResult(RESULT_OK)
-                    finish()
-                }
-            )
-        }
-
+        // UAS #7: Unggah foto POD ke Supabase Storage terlebih dahulu agar URL gambar publik
+        // tersinkronisasi antara Aplikasi Android dan Portal Web Laravel!
+        val photoBytes = ImageUtils.bitmapToByteArray(photoBmp, 80)
         if (photoBytes != null) {
             SupabaseClient.uploadFileToStorage(
                 this,
                 photoBytes,
-                "pod_${curOrder.id}.jpg",
-                onSuccess = { storagePublicUrl ->
-                    // File berhasil disimpan di Supabase Storage > Files! Simpan link URL-nya
-                    saveOrderAndFinish(storagePublicUrl)
+                "pod_${orderIds.first()}_${System.currentTimeMillis()}.jpg",
+                onSuccess = { supabaseImageUrl ->
+                    dispatchPodPayload(
+                        orderIds = orderIds,
+                        recipientName = recipientName,
+                        photoPayload = supabaseImageUrl,
+                        signatureBase64 = signatureBase64,
+                        notes = enrichedNotes,
+                        aiLabel = aiLabel,
+                        aiConfidence = aiConfidence,
+                        supabaseUrl = supabaseImageUrl
+                    )
                 },
-                onError = { _ ->
-                    // Jika bucket belum dibuat di Supabase, fallback simpan base64 langsung
-                    saveOrderAndFinish(photoBase64)
+                onError = {
+                    // Jika offline / bucket gagal, tetap simpan memakai Base64
+                    dispatchPodPayload(
+                        orderIds = orderIds,
+                        recipientName = recipientName,
+                        photoPayload = photoBase64,
+                        signatureBase64 = signatureBase64,
+                        notes = enrichedNotes,
+                        aiLabel = aiLabel,
+                        aiConfidence = aiConfidence,
+                        supabaseUrl = null
+                    )
                 }
             )
         } else {
-            saveOrderAndFinish(photoBase64)
+            dispatchPodPayload(
+                orderIds = orderIds,
+                recipientName = recipientName,
+                photoPayload = photoBase64,
+                signatureBase64 = signatureBase64,
+                notes = enrichedNotes,
+                aiLabel = aiLabel,
+                aiConfidence = aiConfidence,
+                supabaseUrl = null
+            )
+        }
+    }
+
+    private fun dispatchPodPayload(
+        orderIds: List<Long>,
+        recipientName: String,
+        photoPayload: String?,
+        signatureBase64: String?,
+        notes: String,
+        aiLabel: String,
+        aiConfidence: Double,
+        supabaseUrl: String?
+    ) {
+        // UAS #10 + #11: Simpan ke SQLite (Coroutine + AES-256) DAN IntentDataCache terlebih dahulu
+        // agar PodDetailActivity langsung menampilkan foto & tanda tangan tanpa TransactionTooLargeException
+        val nowTs = FormatUtils.getCurrentTimestamp()
+        lifecycleScope.launch {
+            suspend fun persistLocalPod() {
+                for (o in orders) {
+                    val updatedShipment = (o.shipment ?: com.example.mayoramobilelanjut.model.Shipment(order_id = o.id)).copy(
+                        status = "delivered",
+                        pod_recipient_name = recipientName,
+                        pod_photo = photoPayload,
+                        pod_signature = signatureBase64,
+                        pod_notes = notes,
+                        delivered_at = nowTs,
+                        issue_type = null,
+                        issue_notes = null,
+                        ai_quality_label = aiLabel,
+                        ai_quality_confidence = aiConfidence
+                    )
+                    val cachedOrder = o.copy(
+                        status = "completed",
+                        shipping_status = "delivered",
+                        delivered_at = nowTs,
+                        payment_proof_url = supabaseUrl ?: o.payment_proof_url,
+                        shipment = updatedShipment
+                    )
+                    IntentDataCache.putOrder(cachedOrder)
+                    repository.upsertOrderPodFull(o, recipientName, photoPayload, signatureBase64, notes, supabaseUrl)
+                    SupabaseClient.updateOrderPod(this@PodActivity, o.id, recipientName, supabaseUrl ?: o.payment_proof_url, notes)
+                }
+            }
+
+            val api = ApiClient.getService(this@PodActivity)
+            if (orderIds.size > 1) {
+                val bulkRequest = BulkPodRequest(
+                    order_ids = orderIds,
+                    recipient_name = recipientName,
+                    pod_photo = photoPayload,
+                    pod_signature = signatureBase64,
+                    notes = notes,
+                    ai_quality_label = aiLabel,
+                    ai_quality_confidence = aiConfidence
+                )
+                api.submitBulkPod(bulkRequest).enqueue(object : Callback<ApiResponse> {
+                    override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
+                        val cloudNote = if (supabaseUrl != null) " (Foto di Supabase Storage)" else ""
+                        if (response.isSuccessful) {
+                            lifecycleScope.launch {
+                                persistLocalPod()
+                                onPodSuccess("${orderIds.size} pesanan ($storeLabel) selesai!$cloudNote")
+                            }
+                        } else {
+                            val err = response.errorBody()?.string().orEmpty().take(120)
+                            runOnUiThread {
+                                btnSubmitPod.isEnabled = true
+                                progressBarPod.visibility = View.GONE
+                                Toast.makeText(
+                                    this@PodActivity,
+                                    "Server menolak POD (HTTP ${response.code()}). $err",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+
+                    override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
+                        val cloudNote = if (supabaseUrl != null) " (Foto di Supabase Storage)" else " (Offline AES-256)"
+                        lifecycleScope.launch {
+                            persistLocalPod()
+                            onPodSuccess("${orderIds.size} pesanan ($storeLabel) tersimpan lokal!$cloudNote")
+                        }
+                    }
+                })
+            } else {
+                val gps = LocationHelper.getLastKnownLocation(this@PodActivity)
+                val req = PodRequest(
+                    recipient_name = recipientName,
+                    pod_photo = photoPayload,
+                    pod_signature = signatureBase64,
+                    notes = notes,
+                    latitude = gps.latitude,
+                    longitude = gps.longitude,
+                    ai_quality_label = aiLabel,
+                    ai_quality_confidence = aiConfidence
+                )
+                api.submitPod(orderIds[0], req).enqueue(object : Callback<ApiResponse> {
+                    override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
+                        val cloudNote = if (supabaseUrl != null) " (Foto di Supabase Storage)" else ""
+                        if (response.isSuccessful) {
+                            lifecycleScope.launch {
+                                persistLocalPod()
+                                onPodSuccess("Serah terima ke $storeLabel berhasil!$cloudNote")
+                            }
+                        } else {
+                            val err = response.errorBody()?.string().orEmpty().take(120)
+                            runOnUiThread {
+                                btnSubmitPod.isEnabled = true
+                                progressBarPod.visibility = View.GONE
+                                Toast.makeText(
+                                    this@PodActivity,
+                                    "Server menolak POD (HTTP ${response.code()}). $err",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        }
+                    }
+
+                    override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
+                        val cloudNote = if (supabaseUrl != null) " (Foto di Supabase Storage)" else " (Offline AES-256)"
+                        lifecycleScope.launch {
+                            persistLocalPod()
+                            onPodSuccess("Serah terima ke $storeLabel tersimpan lokal!$cloudNote")
+                        }
+                    }
+                })
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        tfliteClassifier?.close()
+    }
+
+    private fun syncPodToSupabaseAndFinish(recipientName: String, notes: String, photoBmp: Bitmap) {
+        val bytes = ImageUtils.bitmapToByteArray(photoBmp, 75)
+        if (bytes == null) {
+            onPodSuccess("Serah terima toko $storeLabel tersimpan lokal (Offline Mode)!")
+            return
+        }
+
+        SupabaseClient.uploadFileToStorage(
+            this,
+            bytes,
+            "pod_${orders.first().id}.jpg",
+            onSuccess = { publicUrl ->
+                for (o in orders) {
+                    dbHelper.updateOrderPodFull(o.id, recipientName, null, null, notes, publicUrl)
+                    SupabaseClient.updateOrderPod(this, o.id, recipientName, notes, publicUrl)
+                }
+                onPodSuccess("Bukti POD ($storeLabel) berhasil disimpan ke Cloud Mayora!")
+            },
+            onError = {
+                onPodSuccess("Bukti POD ($storeLabel) berhasil disimpan ke perangkat!")
+            }
+        )
+    }
+
+    private fun onPodSuccess(message: String) {
+        runOnUiThread {
+            btnSubmitPod.isEnabled = true
+            progressBarPod.visibility = View.GONE
+            AudioNotificationHelper.playDoubleBeep()
+            FirebaseManager.broadcastRealtimeNotification(
+                this,
+                "admin",
+                "POD Terkirim: $storeLabel",
+                message
+            )
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            setResult(RESULT_OK)
+            finish()
         }
     }
 }

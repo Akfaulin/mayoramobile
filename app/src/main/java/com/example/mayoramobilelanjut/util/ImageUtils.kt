@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.util
+package com.example.mayoramobilelanjut.util
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -36,6 +36,10 @@ object ImageUtils {
     }
 
     fun base64ToBitmap(base64Str: String?): Bitmap? {
+        return base64ToSampledBitmap(base64Str, 1024)
+    }
+
+    fun base64ToSampledBitmap(base64Str: String?, maxDimension: Int = 1024): Bitmap? {
         if (base64Str.isNullOrEmpty()) return null
         return try {
             val cleanStr = if (base64Str.contains(",")) {
@@ -44,8 +48,24 @@ object ImageUtils {
                 base64Str
             }
             val decodedBytes = Base64.decode(cleanStr, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size)
-        } catch (e: Exception) {
+            decodeSampledByteArray(decodedBytes, maxDimension)
+        } catch (e: Throwable) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    fun decodeSampledByteArray(bytes: ByteArray, maxDimension: Int = 1024): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sampleSize = 1
+            while (bounds.outWidth / sampleSize > maxDimension || bounds.outHeight / sampleSize > maxDimension) {
+                sampleSize *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        } catch (e: Throwable) {
             e.printStackTrace()
             null
         }
@@ -123,10 +143,49 @@ object ImageUtils {
 
     fun uriToBitmap(context: Context, uri: Uri, maxDimension: Int = 1024): Bitmap? {
         return try {
-            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
-            val decodedBitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream.close()
-            scaleBitmap(decodedBitmap, maxDimension)
+            var rotationDegrees = 0
+            try {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    val exif = ExifInterface(stream)
+                    val orientation = exif.getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                    rotationDegrees = when (orientation) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                        ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                        else -> 0
+                    }
+                }
+            } catch (_: Exception) {}
+
+            val inputBounds = context.contentResolver.openInputStream(uri)
+            val options = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            BitmapFactory.decodeStream(inputBounds, null, options)
+            inputBounds?.close()
+
+            var sampleSize = 1
+            while (options.outWidth / sampleSize > maxDimension * 2 || options.outHeight / sampleSize > maxDimension * 2) {
+                sampleSize *= 2
+            }
+
+            options.inJustDecodeBounds = false
+            options.inSampleSize = sampleSize
+
+            val input = context.contentResolver.openInputStream(uri)
+            val bitmap = BitmapFactory.decodeStream(input, null, options)
+            input?.close()
+
+            val scaled = scaleBitmap(bitmap, maxDimension) ?: bitmap
+            if (scaled != null && rotationDegrees != 0) {
+                val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
+                Bitmap.createBitmap(scaled, 0, 0, scaled.width, scaled.height, matrix, true)
+            } else {
+                scaled
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null

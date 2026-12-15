@@ -9,15 +9,27 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.adapter.CartAdapter
 import com.example.mayoramobilelanjut.adapter.ProductAdapter
+import com.example.mayoramobilelanjut.api.ApiClient
+import com.example.mayoramobilelanjut.database.MayoraRepository
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
+import kotlinx.coroutines.launch
+import com.example.mayoramobilelanjut.model.CalculationItemInput
+import com.example.mayoramobilelanjut.model.CalculationStoreRequest
 import com.example.mayoramobilelanjut.model.CartItem
 import com.example.mayoramobilelanjut.model.Order
+import com.example.mayoramobilelanjut.model.OrderItem
+import com.example.mayoramobilelanjut.model.PaymentActionResponse
+import com.example.mayoramobilelanjut.model.ApiResponse
 import com.example.mayoramobilelanjut.model.Product
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 import com.example.mayoramobilelanjut.supabase.SupabaseClient
 import com.example.mayoramobilelanjut.util.AudioNotificationHelper
 import com.example.mayoramobilelanjut.util.FirebaseSimulator
@@ -31,6 +43,7 @@ import com.google.android.material.textfield.TextInputEditText
 class CatalogFragment : Fragment() {
 
     private lateinit var dbHelper: MayoraSqliteHelper
+    private lateinit var repository: MayoraRepository
     private lateinit var sessionManager: SessionManager
 
     private lateinit var tvTierBadge: TextView
@@ -68,6 +81,7 @@ class CatalogFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         dbHelper = MayoraSqliteHelper(requireContext())
+        repository = MayoraRepository(requireContext())
         sessionManager = SessionManager(requireContext())
 
         tvTierBadge = view.findViewById(R.id.tvTierBadge)
@@ -121,6 +135,9 @@ class CatalogFragment : Fragment() {
             productAdapter.onEditProductListener = { product ->
                 showEditProductDialog(product)
             }
+            productAdapter.onDeleteProductListener = { product ->
+                confirmDeleteProduct(product)
+            }
         }
         rvProducts.adapter = productAdapter
     }
@@ -128,6 +145,10 @@ class CatalogFragment : Fragment() {
     private fun setupCategorySpinner() {
         val categories = arrayOf(
             "Semua Kategori",
+            "COFFEE",
+            "CEREAL",
+            "INSTANT FOOD",
+            "HOMECARE",
             "Biskuit",
             "Biskuit Premium",
             "Permen",
@@ -213,6 +234,29 @@ class CatalogFragment : Fragment() {
     private fun loadProducts() {
         val ctx = context ?: return
         if (!isAdded) return
+        ApiClient.getService(ctx).getProducts().enqueue(object : Callback<List<Product>> {
+            override fun onResponse(call: Call<List<Product>>, response: Response<List<Product>>) {
+                if (!isAdded) return
+                val apiProducts = response.body()
+                if (response.isSuccessful && !apiProducts.isNullOrEmpty()) {
+                    allProducts = apiProducts
+                    updateAutoCompleteAdapter(ctx)
+                    filterProducts()
+                } else {
+                    loadFromSupabaseOrLocalProducts()
+                }
+            }
+
+            override fun onFailure(call: Call<List<Product>>, t: Throwable) {
+                if (!isAdded) return
+                loadFromSupabaseOrLocalProducts()
+            }
+        })
+    }
+
+    private fun loadFromSupabaseOrLocalProducts() {
+        val ctx = context ?: return
+        if (!isAdded) return
         SupabaseClient.fetchProducts(ctx,
             onSuccess = { supabaseProducts ->
                 if (!isAdded) return@fetchProducts
@@ -235,9 +279,13 @@ class CatalogFragment : Fragment() {
     private fun loadFallbackLocalProducts() {
         if (!isAdded) return
         val safeContext = context ?: return
-        allProducts = dbHelper.getAllProducts()
-        updateAutoCompleteAdapter(safeContext)
-        filterProducts()
+        viewLifecycleOwner.lifecycleScope.launch {
+            allProducts = repository.getAllProducts()
+            if (isAdded) {
+                updateAutoCompleteAdapter(safeContext)
+                filterProducts()
+            }
+        }
     }
 
     private fun filterProducts() {
@@ -412,6 +460,25 @@ class CatalogFragment : Fragment() {
         val orderCode = "CALC-" + System.currentTimeMillis().toString().takeLast(6)
         val trackingNo = "MYR-BOX-" + (1000..9999).random()
 
+        val orderItems = cartList.mapIndexed { idx, cart ->
+            OrderItem(
+                id = idx.toLong() + 1,
+                product_id = cart.product.id,
+                quantity = cart.quantity,
+                price = cart.product.price,
+                subtotal = cart.subtotal,
+                product = cart.product
+            )
+        }
+        val calcReq = CalculationStoreRequest(
+            items = cartList.map { CalculationItemInput(it.product.id, it.quantity) },
+            recipient_name = recipient,
+            recipient_phone = phone,
+            shipping_address = address,
+            package_weight = totalWeight,
+            notes = "Pesanan mobile dari $recipient ($address)"
+        )
+
         val newOrder = Order(
             id = System.currentTimeMillis(),
             calculation_code = orderCode,
@@ -419,9 +486,9 @@ class CatalogFragment : Fragment() {
             recipient_name = recipient,
             recipient_phone = phone,
             shipping_address = address,
-            status = "confirmed",
-            payment_status = "unpaid",
-            shipping_status = "ready",
+            status = "pending",
+            payment_status = "awaiting_payment",
+            shipping_status = "picking",
             courier = "Kurir Mayora Hub Kediri",
             tracking_number = trackingNo,
             package_weight = totalWeight,
@@ -432,36 +499,61 @@ class CatalogFragment : Fragment() {
             channel_discount_percent = currentChannelPercent,
             channel_discount_amount = channelAmount,
             total = total,
-            created_at = FormatUtils.getCurrentTimestamp()
+            created_at = FormatUtils.getCurrentTimestamp(),
+            items = orderItems
         )
 
-        dbHelper.insertOrder(newOrder)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val localRowId = repository.insertOrder(newOrder)
+            val localOrder = newOrder.copy(id = if (localRowId > 0) localRowId else newOrder.id)
 
-        SupabaseClient.insertOrder(requireContext(), newOrder,
-            onSuccess = {},
-            onError = {}
-        )
+            SupabaseClient.insertOrder(requireContext(), localOrder,
+                onSuccess = {},
+                onError = {}
+            )
 
-        AudioNotificationHelper.playDoubleBeep()
+            AudioNotificationHelper.playDoubleBeep()
 
-        FirebaseSimulator.sendPushNotification(
-            requireContext(),
-            "Pesanan Berhasil Dibuat: #" + orderCode,
-            "Pesanan grosir Mayora telah dikonfirmasi senilai " + FormatUtils.formatRupiah(total) + ". No. Resi: " + trackingNo
-        )
+            FirebaseSimulator.sendPushNotification(
+                requireContext(),
+                "Pesanan Berhasil Dibuat: #$orderCode",
+                "Pesanan grosir Mayora dibuat senilai ${FormatUtils.formatRupiah(total)}. No. Resi: $trackingNo"
+            )
 
-        Toast.makeText(requireContext(), "Pesanan #" + orderCode + " berhasil dipesan!", Toast.LENGTH_LONG).show()
+            cartList.clear()
+            updateCartButton()
+            updateCalculator()
 
-        cartList.clear()
-        updateCartButton()
-        updateCalculator()
+            ApiClient.getService(requireContext()).storeCalculation(calcReq).enqueue(object : Callback<PaymentActionResponse> {
+                override fun onResponse(call: Call<PaymentActionResponse>, response: Response<PaymentActionResponse>) {
+                    val targetOrder = response.body()?.order ?: localOrder
+                    if (!isAdded) return
+                    Toast.makeText(requireContext(), "Pesanan #${targetOrder.calculation_code ?: orderCode} berhasil dibuat!", Toast.LENGTH_LONG).show()
+                    activity?.let { act ->
+                        MidtransHelper.showPaymentDialog(act, targetOrder) { paidOrder ->
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                repository.updateOrderPaymentStatus(localOrder.id, "paid", "confirmed")
+                                SupabaseClient.updateOrderStatus(act, localOrder.id, "confirmed", trackingNo)
+                                WhatsAppHelper.sendInvoiceNotification(act, paidOrder, paidOrder.recipient_phone)
+                            }
+                        }
+                    }
+                }
 
-        activity?.let { act ->
-            MidtransHelper.showPaymentDialog(act, newOrder) { paidOrder ->
-                dbHelper.updateOrderStatus(paidOrder.id, "confirmed")
-                SupabaseClient.updateOrderStatus(act, paidOrder.id, "confirmed", trackingNo)
-                WhatsAppHelper.sendInvoiceNotification(act, paidOrder, paidOrder.recipient_phone)
-            }
+                override fun onFailure(call: Call<PaymentActionResponse>, t: Throwable) {
+                    if (!isAdded) return
+                    Toast.makeText(requireContext(), "Pesanan #$orderCode tersimpan (AES-256 + Coroutine)!", Toast.LENGTH_LONG).show()
+                    activity?.let { act ->
+                        MidtransHelper.showPaymentDialog(act, localOrder) { paidOrder ->
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                repository.updateOrderPaymentStatus(localOrder.id, "paid", "confirmed")
+                                SupabaseClient.updateOrderStatus(act, localOrder.id, "confirmed", trackingNo)
+                                WhatsAppHelper.sendInvoiceNotification(act, paidOrder, paidOrder.recipient_phone)
+                            }
+                        }
+                    }
+                }
+            })
         }
     }
 
@@ -486,18 +578,24 @@ class CatalogFragment : Fragment() {
             etSku.setText(product?.sku)
             etPrice.setText(product?.price?.toLong()?.toString())
             etStock.setText(product?.stock?.toString())
-            etWeight.setText(product?.weight_per_unit?.toString())
+            val wVal = if ((product?.weight_per_unit ?: 0.0) > 0.0) product?.weight_per_unit else product?.effectiveWeightKg
+            etWeight.setText(wVal?.toString() ?: "3.5")
         } else {
             etCategory.setText("Biskuit")
             etSku.setText("MYR-" + (System.currentTimeMillis() % 10000))
             etPrice.setText("150000")
             etStock.setText("100")
-            etWeight.setText("5.0")
+            etWeight.setText("3.5")
         }
 
-        val dialog = AlertDialog.Builder(requireContext())
+        val dialogBuilder = AlertDialog.Builder(requireContext())
             .setView(dialogView)
-            .create()
+        if (isEdit && product != null) {
+            dialogBuilder.setNeutralButton("🗑️ Hapus Produk") { _, _ ->
+                confirmDeleteProduct(product)
+            }
+        }
+        val dialog = dialogBuilder.create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         btnCancel.setOnClickListener { dialog.dismiss() }
@@ -512,9 +610,15 @@ class CatalogFragment : Fragment() {
 
             val category = etCategory.text?.toString()?.trim().orEmpty().ifEmpty { "Biskuit" }
             val sku = etSku.text?.toString()?.trim().orEmpty().ifEmpty { "MYR-PRD" }
-            val price = etPrice.text?.toString()?.toDoubleOrNull() ?: 0.0
-            val stock = etStock.text?.toString()?.toIntOrNull() ?: 100
-            val weight = etWeight.text?.toString()?.toDoubleOrNull() ?: 5.0
+            val price = etPrice.text?.toString()?.trim()?.replace(",", ".")?.toDoubleOrNull() ?: 0.0
+            val stock = etStock.text?.toString()?.trim()?.toIntOrNull() ?: 100
+            val weightRaw = etWeight.text?.toString()?.trim()?.replace(",", ".")
+            val weight = weightRaw?.toDoubleOrNull()
+            if (weight == null || weight <= 0.0) {
+                etWeight.error = "Masukkan berat produk valid (contoh: 2.5)"
+                etWeight.requestFocus()
+                return@setOnClickListener
+            }
 
             val targetProduct = (product ?: Product(id = System.currentTimeMillis())).copy(
                 name = name,
@@ -528,43 +632,145 @@ class CatalogFragment : Fragment() {
             dialog.dismiss()
 
             if (isEdit) {
-                SupabaseClient.updateProduct(
-                    requireContext(),
-                    targetProduct,
-                    onSuccess = {
-                        if (!isAdded) return@updateProduct
-                        dbHelper.updateProduct(targetProduct)
-                        AudioNotificationHelper.playBeepSuccess()
-                        Toast.makeText(requireContext(), "Produk '$name' berhasil diperbarui di Supabase & Sistem!", Toast.LENGTH_SHORT).show()
-                        loadProducts()
-                    },
-                    onError = { err ->
-                        if (!isAdded) return@updateProduct
-                        dbHelper.updateProduct(targetProduct)
-                        Toast.makeText(requireContext(), "Produk disimpan secara lokal: $err", Toast.LENGTH_SHORT).show()
-                        loadProducts()
-                    }
-                )
+                ApiClient.getService(requireContext()).updateAdminProduct(targetProduct.id, targetProduct)
+                    .enqueue(object : Callback<ApiResponse> {
+                        override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
+                            if (!isAdded) return
+                            SupabaseClient.updateProduct(requireContext(), targetProduct)
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                repository.updateProduct(targetProduct)
+                                allProducts = allProducts.map { if (it.id == targetProduct.id) targetProduct else it }
+                                filterProducts()
+                                AudioNotificationHelper.playBeepSuccess()
+                                val msg = if (response.isSuccessful) {
+                                    "Produk '$name' (${weight} kg) diperbarui di server & lokal!"
+                                } else {
+                                    "Produk '$name' (${weight} kg) diperbarui lokal (Server HTTP ${response.code()})."
+                                }
+                                Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+                                if (response.isSuccessful) loadProducts()
+                            }
+                        }
+
+                        override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
+                            if (!isAdded) return
+                            SupabaseClient.updateProduct(
+                                requireContext(),
+                                targetProduct,
+                                onSuccess = {
+                                    if (!isAdded) return@updateProduct
+                                    viewLifecycleOwner.lifecycleScope.launch {
+                                        repository.updateProduct(targetProduct)
+                                        AudioNotificationHelper.playBeepSuccess()
+                                        Toast.makeText(requireContext(), "Produk '$name' diperbarui!", Toast.LENGTH_SHORT).show()
+                                        loadProducts()
+                                    }
+                                },
+                                onError = {
+                                    if (!isAdded) return@updateProduct
+                                    viewLifecycleOwner.lifecycleScope.launch {
+                                        repository.updateProduct(targetProduct)
+                                        Toast.makeText(requireContext(), "Produk disimpan lokal (Coroutine)", Toast.LENGTH_SHORT).show()
+                                        loadProducts()
+                                    }
+                                }
+                            )
+                        }
+                    })
             } else {
-                SupabaseClient.insertProduct(
-                    requireContext(),
-                    targetProduct,
-                    onSuccess = {
-                        if (!isAdded) return@insertProduct
-                        dbHelper.insertProduct(targetProduct)
-                        AudioNotificationHelper.playBeepSuccess()
-                        Toast.makeText(requireContext(), "Produk baru '$name' berhasil ditambahkan ke Supabase!", Toast.LENGTH_SHORT).show()
-                        loadProducts()
-                    },
-                    onError = { err ->
-                        if (!isAdded) return@insertProduct
-                        dbHelper.insertProduct(targetProduct)
-                        loadProducts()
-                    }
-                )
+                ApiClient.getService(requireContext()).storeAdminProduct(targetProduct)
+                    .enqueue(object : Callback<ApiResponse> {
+                        override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
+                            if (!isAdded) return
+                            SupabaseClient.insertProduct(requireContext(), targetProduct)
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                repository.insertProduct(targetProduct)
+                                allProducts = listOf(targetProduct) + allProducts
+                                filterProducts()
+                                AudioNotificationHelper.playBeepSuccess()
+                                val msg = if (response.isSuccessful) {
+                                    "Produk baru '$name' (${weight} kg) ditambahkan ke server & lokal!"
+                                } else {
+                                    "Produk baru '$name' (${weight} kg) disimpan lokal (Server HTTP ${response.code()})."
+                                }
+                                Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+                                if (response.isSuccessful) loadProducts()
+                            }
+                        }
+
+                        override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
+                            if (!isAdded) return
+                            SupabaseClient.insertProduct(
+                                requireContext(),
+                                targetProduct,
+                                onSuccess = {
+                                    if (!isAdded) return@insertProduct
+                                    viewLifecycleOwner.lifecycleScope.launch {
+                                        repository.insertProduct(targetProduct)
+                                        AudioNotificationHelper.playBeepSuccess()
+                                        Toast.makeText(requireContext(), "Produk baru '$name' ditambahkan!", Toast.LENGTH_SHORT).show()
+                                        loadProducts()
+                                    }
+                                },
+                                onError = {
+                                    if (!isAdded) return@insertProduct
+                                    viewLifecycleOwner.lifecycleScope.launch {
+                                        repository.insertProduct(targetProduct)
+                                        loadProducts()
+                                    }
+                                }
+                            )
+                        }
+                    })
             }
         }
 
         dialog.show()
+    }
+
+    private fun confirmDeleteProduct(product: Product) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Hapus Produk Mayora?")
+            .setMessage("Anda yakin ingin menghapus '${product.name}' (SKU: ${product.sku}) dari katalog & database?")
+            .setPositiveButton("Hapus") { _, _ ->
+                val ctx = context ?: return@setPositiveButton
+                Toast.makeText(ctx, "Menghapus produk ${product.name}...", Toast.LENGTH_SHORT).show()
+
+                ApiClient.getService(ctx).deleteAdminProduct(product.id).enqueue(object : Callback<ApiResponse> {
+                    override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
+                        if (response.isSuccessful) {
+                            deleteProductLocalAndSupabase(product, "Produk '${product.name}' berhasil dihapus dari sistem!")
+                        } else if (response.code() == 422) {
+                            Toast.makeText(
+                                ctx,
+                                "Produk '${product.name}' tidak dapat dihapus dari server karena masih ada di riwayat pesanan.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            deleteProductLocalAndSupabase(product, "Produk '${product.name}' dihapus dari katalog & cache lokal.")
+                        }
+                    }
+
+                    override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
+                        deleteProductLocalAndSupabase(product, "Produk '${product.name}' dihapus (Mode Offline / Coroutine).")
+                    }
+                })
+            }
+            .setNegativeButton("Batal", null)
+            .show()
+    }
+
+    private fun deleteProductLocalAndSupabase(product: Product, message: String) {
+        val ctx = context ?: return
+        SupabaseClient.deleteProduct(ctx, product.id)
+        viewLifecycleOwner.lifecycleScope.launch {
+            repository.deleteProduct(product.id)
+            if (!isAdded) return@launch
+            AudioNotificationHelper.playBeepSuccess()
+            Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
+            allProducts = allProducts.filterNot { it.id == product.id }
+            updateAutoCompleteAdapter(ctx)
+            filterProducts()
+        }
     }
 }

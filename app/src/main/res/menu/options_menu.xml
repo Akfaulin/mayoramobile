@@ -2,6 +2,26 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/menu_ai_assistant"
+        android:title="✨ Asisten AI (Gemini)"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_web_portal"
+        android:title="🌐 Portal Web (WebView)"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_osm_map"
+        android:title="🗺️ Peta Rute OSM"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_aes_audit"
+        android:title="🔐 Audit Enkripsi AES-256"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/menu_in_app_promo"
+        android:title="🎉 Promo In-App Messaging"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_refresh"
         android:title="Muat Ulang"
         app:showAsAction="never" />

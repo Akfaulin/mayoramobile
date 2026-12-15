@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.util
+package com.example.mayoramobilelanjut.util
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -59,7 +59,7 @@ object FirebaseSimulator {
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.logo_mayora)
-            .setContentTitle("Ÿ”” $title")
+            .setContentTitle("🔔 $title")
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -72,7 +72,7 @@ object FirebaseSimulator {
     // 32. Firebase In-App Messaging
     fun showInAppMessage(activity: Activity, title: String, body: String, actionText: String = "Gunakan Promo", onAction: (() -> Unit)? = null) {
         AlertDialog.Builder(activity)
-            .setTitle("ŸŽ‰ $title")
+            .setTitle("🎉 $title")
             .setMessage(body)
             .setIcon(R.drawable.logo_mayora)
             .setPositiveButton(actionText) { dialog, _ ->

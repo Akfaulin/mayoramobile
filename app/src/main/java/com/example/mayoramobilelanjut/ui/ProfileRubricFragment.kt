@@ -30,6 +30,10 @@ class ProfileRubricFragment : Fragment() {
     private lateinit var tvProfileStatus: TextView
     private lateinit var tvProfileHub: TextView
     private lateinit var tvFonnteTarget: TextView
+    private var cardGatewaySection: View? = null
+    private var tvAccountSectionTitle: TextView? = null
+    private var tvStoreLabel: TextView? = null
+    private var tvTierLabel: TextView? = null
 
     private lateinit var btnTestWaInvoice: MaterialButton
     private lateinit var btnLogoutAccount: MaterialButton
@@ -56,6 +60,10 @@ class ProfileRubricFragment : Fragment() {
         tvProfileStatus = view.findViewById(R.id.tvProfileStatus)
         tvProfileHub = view.findViewById(R.id.tvProfileHub)
         tvFonnteTarget = view.findViewById(R.id.tvFonnteTarget)
+        cardGatewaySection = view.findViewById(R.id.cardGatewaySection)
+        tvAccountSectionTitle = view.findViewById(R.id.tvAccountSectionTitle)
+        tvStoreLabel = view.findViewById(R.id.tvStoreLabel)
+        tvTierLabel = view.findViewById(R.id.tvTierLabel)
 
         btnTestWaInvoice = view.findViewById(R.id.btnTestWaInvoice)
         btnLogoutAccount = view.findViewById(R.id.btnLogoutAccount)
@@ -82,6 +90,10 @@ class ProfileRubricFragment : Fragment() {
 
         when (role) {
             "kurir", "courier" -> {
+                cardGatewaySection?.visibility = View.GONE
+                tvAccountSectionTitle?.text = "Informasi Akun & Armada Kurir"
+                tvStoreLabel?.text = "Armada Box"
+                tvTierLabel?.text = "Tugas Kurir"
                 tvProfileRoleBadge.text = "KURIR ARMADA LOGISTIK"
                 tvProfileStoreName.text = "Daihatsu Gran Max Box (AG 9421 PQR)"
                 tvProfileTier.text = "Driver Pengantaran Lapangan"
@@ -89,6 +101,10 @@ class ProfileRubricFragment : Fragment() {
                 tvProfileHub.text = "Hub Logistik Regional Kediri"
             }
             "warehouse", "gudang" -> {
+                cardGatewaySection?.visibility = View.GONE
+                tvAccountSectionTitle?.text = "Informasi Akun Operasional Gudang"
+                tvStoreLabel?.text = "Unit Kerja"
+                tvTierLabel?.text = "Hak Akses"
                 tvProfileRoleBadge.text = "OPERASIONAL GUDANG"
                 tvProfileStoreName.text = "Pusat Logistik Gudang Mayora"
                 tvProfileTier.text = "Hak Akses Inventori & Packing"
@@ -96,6 +112,7 @@ class ProfileRubricFragment : Fragment() {
                 tvProfileHub.text = "Hub Logistik Regional Kediri"
             }
             "admin" -> {
+                cardGatewaySection?.visibility = View.VISIBLE
                 tvProfileRoleBadge.text = "EXECUTIVE ADMINISTRATOR"
                 tvProfileStoreName.text = "Pusat Distribusi Nasional"
                 tvProfileTier.text = "Hak Akses Super Admin"
@@ -103,6 +120,10 @@ class ProfileRubricFragment : Fragment() {
                 tvProfileHub.text = "Kantor Pusat Distribusi Mayora"
             }
             "finance", "keuangan" -> {
+                cardGatewaySection?.visibility = View.GONE
+                tvAccountSectionTitle?.text = "Informasi Akun Finance & Kas"
+                tvStoreLabel?.text = "Divisi"
+                tvTierLabel?.text = "Otoritas"
                 tvProfileRoleBadge.text = "FINANCE & KAS REGIONAL"
                 tvProfileStoreName.text = "Divisi Pembukuan Keuangan"
                 tvProfileTier.text = "Otoritas Kas & Invoice"
@@ -110,6 +131,10 @@ class ProfileRubricFragment : Fragment() {
                 tvProfileHub.text = "Regional Finance Hub Kediri"
             }
             else -> { // reseller
+                cardGatewaySection?.visibility = View.VISIBLE
+                tvAccountSectionTitle?.text = "Informasi Akun & Kemitraan"
+                tvStoreLabel?.text = "Nama Toko"
+                tvTierLabel?.text = "Tier Kemitraan"
                 tvProfileRoleBadge.text = "MITRA RESELLER RESMI"
                 tvProfileStoreName.text = storeName
                 tvProfileTier.text = "Grosir Resmi (Diskon Channel 0.50%)"

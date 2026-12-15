@@ -16,12 +16,7 @@
         android:title="Kurir POD" />
 
     <item
-        android:id="@+id/nav_iot"
-        android:icon="@drawable/ic_nav_iot"
-        android:title="IoT &amp; Gudang" />
-
-    <item
         android:id="@+id/nav_profile"
         android:icon="@drawable/ic_nav_profile"
-        android:title="Profil &amp; Ujian" />
+        android:title="Profil" />
 </menu>

@@ -123,6 +123,20 @@
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPayOrder"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="Bayar Lunas"
+                android:textSize="11sp"
+                android:textColor="@color/white"
+                app:backgroundTint="@color/emerald_600"
+                app:cornerRadius="8dp"
+                android:layout_marginEnd="6dp"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnViewQr"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="wrap_content"

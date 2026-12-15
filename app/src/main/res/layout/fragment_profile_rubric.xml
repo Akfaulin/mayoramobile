@@ -106,6 +106,7 @@
                     android:padding="16dp">
 
                     <TextView
+                        android:id="@+id/tvAccountSectionTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Informasi Akun &amp; Kemitraan"
@@ -120,6 +121,7 @@
                         android:layout_marginTop="12dp">
 
                         <TextView
+                            android:id="@+id/tvStoreLabel"
                             android:layout_width="120dp"
                             android:layout_height="wrap_content"
                             android:text="Nama Toko"
@@ -167,6 +169,7 @@
                         android:layout_marginTop="8dp">
 
                         <TextView
+                            android:id="@+id/tvTierLabel"
                             android:layout_width="120dp"
                             android:layout_height="wrap_content"
                             android:text="Tier Kemitraan"
@@ -235,6 +238,7 @@
 
             <!-- Midtrans & WhatsApp Gateway Card -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardGatewaySection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"

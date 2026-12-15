@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "48454580320",
+    "firebase_url": "https://uas-mobile-lanjut-b63df-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "uas-mobile-lanjut-b63df",
+    "storage_bucket": "uas-mobile-lanjut-b63df.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:48454580320:android:6990ecd0093c1fad19eb05",
+        "android_client_info": {
+          "package_name": "com.example.mayoramobilelanjut"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAA91uunPfN3p8BAHq-bOTZm7NOFMKl2Ok"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

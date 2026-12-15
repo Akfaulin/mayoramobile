@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.adapter
+package com.example.mayoramobilelanjut.adapter
 
 import android.content.Context
 import android.content.Intent
@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.model.Order
 import com.example.mayoramobilelanjut.ui.PodDetailActivity
+import com.example.mayoramobilelanjut.util.IntentDataCache
 import com.google.android.material.button.MaterialButton
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -57,15 +58,15 @@ class CourierReportAdapter(
             val code = order.tracking_number ?: order.calculation_code ?: "DO-${order.id}"
             tvOrderCode.text = "#$code"
 
-            // Format date time
-            val rawDate = order.delivered_at ?: order.created_at
+            val rawDate = order.delivered_at ?: order.shipped_at ?: order.picked_at ?: order.created_at
             if (!rawDate.isNullOrEmpty()) {
                 try {
+                    val normalized = rawDate.replace(" ", "T")
                     val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.getDefault())
                     val outputFormat = SimpleDateFormat("d MMM yyyy, HH:mm", Locale("id", "ID"))
-                    val parsed = inputFormat.parse(rawDate.take(19))
+                    val parsed = inputFormat.parse(normalized.take(19))
                     tvDateTime.text = if (parsed != null) "${outputFormat.format(parsed)} WIB" else rawDate.take(16)
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     tvDateTime.text = rawDate.replace("T", " ").take(16)
                 }
             } else {
@@ -75,7 +76,7 @@ class CourierReportAdapter(
             tvStoreName.text = order.store_name ?: "Toko Reseller Mayora"
             val recName = order.recipient_name ?: "-"
             val recPhone = order.recipient_phone ?: ""
-            tvRecipient.text = "Ÿ‘¤ Penerima: $recName" + if (recPhone.isNotEmpty()) " ($recPhone)" else ""
+            tvRecipient.text = "👤 Penerima: $recName" + if (recPhone.isNotEmpty()) " ($recPhone)" else ""
             tvAddress.text = order.shipping_address ?: "Alamat belum tercatat"
 
             val qty = if (order.total_qty > 0) order.total_qty else (order.items?.sumOf { it.quantity } ?: 1)
@@ -83,16 +84,15 @@ class CourierReportAdapter(
 
             val items = order.items
             if (!items.isNullOrEmpty()) {
-                val breakdownText = items.joinToString("\n") { item ->
+                tvItemsBreakdown.text = items.joinToString("\n") { item ->
                     val pName = item.product?.name ?: "Produk Mayora"
                     "• $pName (${item.quantity} ctn)"
                 }
-                tvItemsBreakdown.text = breakdownText
             } else {
                 tvItemsBreakdown.text = "• Muatan Campuran Produk Mayora ($qty ctn)"
             }
 
-            val status = order.shipping_status ?: "pending"
+            val status = order.effectiveShippingStatus
             when (status) {
                 "delivered" -> {
                     tvStatusBadge.text = "Terkirim (POD Sah)"
@@ -106,25 +106,27 @@ class CourierReportAdapter(
 
                     btnViewPodDetail.visibility = View.VISIBLE
                     btnViewPodDetail.setOnClickListener {
+                        val safeOrder = IntentDataCache.stripForIntent(order)
                         val intent = Intent(context, PodDetailActivity::class.java).apply {
-                            putExtra("order", order)
+                            putExtra("order", safeOrder)
+                            putExtra("orders", arrayListOf(safeOrder))
+                            putExtra("order_id", safeOrder.id)
+                            putExtra("store_name", order.store_name ?: "Toko Reseller")
                         }
                         context.startActivity(intent)
                     }
                 }
-                "shipped", "in_transit" -> {
+                "shipped" -> {
                     tvStatusBadge.text = "Dalam Antaran"
                     tvStatusBadge.setTextColor(Color.parseColor("#1E40AF"))
                     tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_blue)
                     layoutPodFooter.visibility = View.GONE
-                    btnViewPodDetail.visibility = View.GONE
                 }
                 else -> {
-                    tvStatusBadge.text = "Siap Berangkat"
+                    tvStatusBadge.text = "Siap Diantar"
                     tvStatusBadge.setTextColor(Color.parseColor("#92400E"))
                     tvStatusBadge.setBackgroundResource(R.drawable.bg_badge_amber)
                     layoutPodFooter.visibility = View.GONE
-                    btnViewPodDetail.visibility = View.GONE
                 }
             }
 
@@ -132,7 +134,7 @@ class CourierReportAdapter(
             val issueNotes = order.shipment?.issue_notes
             if (!issueType.isNullOrEmpty() || !issueNotes.isNullOrEmpty()) {
                 layoutIssueAlert.visibility = View.VISIBLE
-                val note = issueNotes ?: issueType ?: ""
+                val note = listOfNotNull(issueType, issueNotes).distinct().joinToString(" - ")
                 tvIssueText.text = "⚠️ Kendala: $note"
             } else {
                 layoutIssueAlert.visibility = View.GONE

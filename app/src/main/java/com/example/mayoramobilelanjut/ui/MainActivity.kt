@@ -9,18 +9,22 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.example.mayoramobilelanjut.R
+import com.example.mayoramobilelanjut.database.MayoraRepository
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
 import com.example.mayoramobilelanjut.util.AudioNotificationHelper
+import com.example.mayoramobilelanjut.util.FirebaseManager
 import com.example.mayoramobilelanjut.util.SessionManager
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.textfield.TextInputEditText
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var sessionManager: SessionManager
     private lateinit var dbHelper: MayoraSqliteHelper
+    private lateinit var repository: MayoraRepository
 
     private lateinit var topToolbar: MaterialToolbar
     private lateinit var bottomNav: BottomNavigationView
@@ -54,6 +58,11 @@ class MainActivity : AppCompatActivity() {
 
         sessionManager = SessionManager(this)
         dbHelper = MayoraSqliteHelper(this)
+        repository = MayoraRepository(this)
+
+        // UAS #4 & #5: Sinkronisasi FCM token ke Laravel & dengarkan notifikasi Firebase Realtime DB
+        FirebaseManager.syncFcmTokenToServer(this)
+        FirebaseManager.listenRealtimeNotifications(this, sessionManager.getUserRole())
 
         setContentView(R.layout.activity_main)
 
@@ -63,14 +72,43 @@ class MainActivity : AppCompatActivity() {
         setupToolbar()
         setupBottomNav()
 
-        if (savedInstanceState == null) {
-            switchRoleUi(sessionManager.getUserRole(), forceReloadTab = true)
-        }
+        // Selalu sinkronkan BottomNavigationView sesuai role aktif (termasuk saat Activity recreate)
+        switchRoleUi(sessionManager.getUserRole(), forceReloadTab = (savedInstanceState == null))
     }
 
     private fun setupToolbar() {
         topToolbar.setOnMenuItemClickListener { menuItem: MenuItem ->
             when (menuItem.itemId) {
+                R.id.menu_ai_assistant -> {
+                    GeminiAssistantDialog.show(this, lifecycleScope)
+                    true
+                }
+                R.id.menu_web_portal -> {
+                    val intent = Intent(this, WebViewActivity::class.java).apply {
+                        putExtra(WebViewActivity.EXTRA_URL, sessionManager.getWebPortalUrl())
+                        putExtra(WebViewActivity.EXTRA_TITLE, "Portal Web Mayora SI-PRODIS")
+                    }
+                    startActivity(intent)
+                    true
+                }
+                R.id.menu_osm_map -> {
+                    lifecycleScope.launch {
+                        val orders = ArrayList(repository.getAllOrders())
+                        val intent = Intent(this@MainActivity, MapTrackingActivity::class.java).apply {
+                            if (orders.isNotEmpty()) putExtra("EXTRA_ORDERS", orders)
+                        }
+                        startActivity(intent)
+                    }
+                    true
+                }
+                R.id.menu_aes_audit -> {
+                    showAesAuditDialog()
+                    true
+                }
+                R.id.menu_in_app_promo -> {
+                    FirebaseManager.triggerInAppPromoEvent(this, "promo_tier_mayora", showFallbackBanner = true)
+                    true
+                }
                 R.id.menu_refresh -> {
                     AudioNotificationHelper.playBeepSuccess()
                     Toast.makeText(this, "Data sistem Mayora diperbarui!", Toast.LENGTH_SHORT).show()
@@ -174,6 +212,10 @@ class MainActivity : AppCompatActivity() {
                 // Common profile
                 R.id.nav_profile -> {
                     topToolbar.visibility = android.view.View.VISIBLE
+                    if (sessionManager.getUserRole().lowercase() in listOf("kurir", "courier")) {
+                        topToolbar.title = "Profil & Akun Kurir"
+                        topToolbar.subtitle = sessionManager.getUserName()
+                    }
                     profileRubricFragment
                 }
 
@@ -192,7 +234,13 @@ class MainActivity : AppCompatActivity() {
         bottomNav.menu.clear()
 
         val isAdmin = currentRole == "admin"
+        val isCourier = currentRole == "kurir" || currentRole == "courier"
+        val isReseller = currentRole == "reseller"
+
         topToolbar.menu.findItem(R.id.menu_scan_qr)?.isVisible = !isAdmin
+        topToolbar.menu.findItem(R.id.menu_in_app_promo)?.isVisible = (isReseller || isAdmin)
+        topToolbar.menu.findItem(R.id.menu_web_portal)?.isVisible = !isCourier
+        topToolbar.menu.findItem(R.id.menu_aes_audit)?.isVisible = !isCourier
 
         when (currentRole) {
             "kurir", "courier" -> {
@@ -252,11 +300,38 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
+    private fun showAesAuditDialog() {
+        lifecycleScope.launch {
+            val samples = repository.getRawEncryptedOrderSamples()
+            val sb = StringBuilder()
+            sb.append("Algoritma: AES-256-CBC (PKCS5Padding + 16-byte Random IV)\n")
+            sb.append("Prefix DB: ENC_AES::<Base64>\n")
+            sb.append("Dieksekusi melalui Kotlin Coroutines (Dispatchers.IO)\n\n")
+            if (samples.isEmpty()) {
+                sb.append("Belum ada data pesanan terenkripsi di SQLite lokal.")
+            } else {
+                for (s in samples.take(3)) {
+                    sb.append("Order #${s.code} (${s.storeName})\n")
+                    sb.append("• Cipher HP: ${s.rawPhoneCipher.take(32)}...\n")
+                    sb.append("• Dekripsi HP: ${s.decryptedPhone}\n")
+                    sb.append("• Cipher Alamat: ${s.rawAddressCipher.take(32)}...\n")
+                    sb.append("• Dekripsi Alamat: ${s.decryptedAddress}\n\n")
+                }
+            }
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("🔐 Audit Enkripsi AES-256 Database")
+                .setMessage(sb.toString().trim())
+                .setPositiveButton("Tutup", null)
+                .show()
+        }
+    }
+
     private fun confirmLogout() {
         AlertDialog.Builder(this)
             .setTitle("Keluar Akun")
             .setMessage("Apakah Anda yakin ingin keluar dari akun sistem Mayora?")
             .setPositiveButton("Keluar") { _, _ ->
+                FirebaseManager.signOut(this)
                 sessionManager.logout()
                 startActivity(Intent(this, LoginActivity::class.java))
                 finish()

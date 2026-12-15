@@ -37,7 +37,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="REKAM BUKTI PENGIRIMAN"
+                android:text="SERAH TERIMA KE RESELLER"
                 android:textColor="@color/primary_red"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -70,11 +70,49 @@
             android:paddingTop="16dp"
             android:paddingBottom="40dp">
 
+            <!-- Selected Orders Summary Card (Per-Store / Bulk POD) -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardSelectedOrdersSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:visibility="gone"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="1dp"
+                app:cardBackgroundColor="@color/blue_50">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:id="@+id/tvBulkSummaryHeader"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🤝 Bukti Serah Terima Toko"
+                        android:textColor="@color/blue_800"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvBulkOrdersList"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="#CALC-001"
+                        android:textColor="@color/slate_700"
+                        android:textSize="12sp"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="2dp" />
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
             <!-- 1. PHOTO SECTION -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="1. Foto Bukti Serah Terima Fisik *"
+                android:text="1. Foto Bukti Serah Terima ke Reseller *"
                 android:textColor="@color/slate_900"
                 android:textSize="15sp"
                 android:textStyle="bold"
@@ -100,7 +138,7 @@
                     android:layout_width="0dp"
                     android:layout_height="50dp"
                     android:layout_weight="1"
-                    android:text="📸 Foto Langsung"
+                    android:text="📸 CameraX POD"
                     android:textAllCaps="false"
                     android:textSize="13sp"
                     android:textStyle="bold"
@@ -183,6 +221,43 @@
                         android:layout_margin="10dp"
                         android:visibility="gone" />
                 </RelativeLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- AI TFLite Package Condition Inspection Card (UAS #13) -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardAiQualityResult"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="18dp"
+                android:visibility="gone"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="1dp"
+                app:cardBackgroundColor="#ECFDF5">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:id="@+id/tvAiQualityTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="🤖 AI TFLite: Kemasan Normal (95%)"
+                        android:textColor="#065F46"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAiQualityDetail"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="On-device TensorFlow Lite memeriksa foto kardus secara otomatis."
+                        android:textColor="#047857"
+                        android:textSize="11sp"
+                        android:layout_marginTop="3dp" />
+                </LinearLayout>
             </androidx.cardview.widget.CardView>
 
             <!-- 2. SIGNATURE SECTION -->
@@ -289,7 +364,7 @@
                 android:id="@+id/btnSubmitPod"
                 android:layout_width="match_parent"
                 android:layout_height="54dp"
-                android:text="Kirim Bukti Pengiriman (Selesai)"
+                android:text="Konfirmasi Serah Terima ke Reseller (POD)"
                 android:textAllCaps="false"
                 android:textSize="15sp"
                 android:textStyle="bold"

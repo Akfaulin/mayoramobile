@@ -18,6 +18,7 @@ import com.example.mayoramobilelanjut.model.LoginRequest
 import com.example.mayoramobilelanjut.model.LoginResponse
 import com.example.mayoramobilelanjut.supabase.SupabaseClient
 import com.example.mayoramobilelanjut.util.AudioNotificationHelper
+import com.example.mayoramobilelanjut.util.FirebaseManager
 import com.example.mayoramobilelanjut.util.FirebaseSimulator
 import com.example.mayoramobilelanjut.util.SessionManager
 import com.google.android.material.button.MaterialButton
@@ -82,31 +83,32 @@ class LoginActivity : AppCompatActivity() {
             showRegisterResellerDialog()
         }
 
-        // Quick 5-Role Demo Chips
+        // Quick 5-Role Demo Chips -> coba login Laravel API terlebih dahulu agar mendapat Sanctum Token asli,
+        // lalu fallback lokal otomatis bila server tidak terjangkau
         findViewById<View?>(R.id.chipDemoReseller)?.setOnClickListener {
             etEmail.setText("reseller@mayora.com")
             etPassword.setText("password")
-            performLocalLogin("reseller@mayora.com")
+            attemptLogin("reseller@mayora.com", "password")
         }
         findViewById<View?>(R.id.chipDemoKurir)?.setOnClickListener {
             etEmail.setText("kurir@mayora.com")
             etPassword.setText("password")
-            performLocalLogin("kurir@mayora.com")
+            attemptLogin("kurir@mayora.com", "password")
         }
         findViewById<View?>(R.id.chipDemoWarehouse)?.setOnClickListener {
             etEmail.setText("warehouse@mayora.com")
             etPassword.setText("password")
-            performLocalLogin("warehouse@mayora.com")
+            attemptLogin("warehouse@mayora.com", "password")
         }
         findViewById<View?>(R.id.chipDemoAdmin)?.setOnClickListener {
             etEmail.setText("admin@mayora.com")
             etPassword.setText("password")
-            performLocalLogin("admin@mayora.com")
+            attemptLogin("admin@mayora.com", "password")
         }
         findViewById<View?>(R.id.chipDemoFinance)?.setOnClickListener {
             etEmail.setText("finance@mayora.com")
             etPassword.setText("password")
-            performLocalLogin("finance@mayora.com")
+            attemptLogin("finance@mayora.com", "password")
         }
 
         // Long press on Mayora Logo opens connection settings (Supabase & REST)
@@ -120,6 +122,9 @@ class LoginActivity : AppCompatActivity() {
         progressBar.visibility = View.VISIBLE
         btnLogin.isEnabled = false
 
+        // UAS #3: Autentikasi Native Firebase Auth + Laravel Sanctum API
+        FirebaseManager.signInWithEmail(this, email, pass) { _, _ -> }
+
         FirebaseSimulator.simulateFirebaseAuth(email, pass,
             onSuccess = { _, _ ->
                 ApiClient.getService(this).login(LoginRequest(email, pass)).enqueue(object : Callback<LoginResponse> {
@@ -130,15 +135,19 @@ class LoginActivity : AppCompatActivity() {
                         if (response.isSuccessful && response.body() != null) {
                             val res = response.body()!!
                             val user = res.user
+                            val phone = res.reseller?.no_wa ?: user?.phone ?: "081335974917"
+                            val storeName = res.reseller?.nama_toko ?: user?.store_name ?: "Toko Berkah Mayora Kediri"
                             sessionManager.saveAuth(
                                 res.token ?: "enterprise_token",
                                 user?.id ?: 1L,
                                 user?.name ?: "Pengguna Mayora",
                                 user?.email ?: email,
-                                user?.role ?: "reseller"
+                                user?.role ?: "reseller",
+                                phone,
+                                storeName
                             )
                             AudioNotificationHelper.playBeepSuccess()
-                            Toast.makeText(this@LoginActivity, "Login Berhasil!", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@LoginActivity, "Login Berhasil: ${user?.name ?: email}", Toast.LENGTH_SHORT).show()
                             startActivity(Intent(this@LoginActivity, MainActivity::class.java))
                             finish()
                         } else {
@@ -347,6 +356,47 @@ class LoginActivity : AppCompatActivity() {
         tilApi.addView(etApi)
         container.addView(tilApi)
 
+        val tilGemini = TextInputLayout(this, null, com.google.android.material.R.style.Widget_MaterialComponents_TextInputLayout_OutlinedBox).apply {
+            hint = "Google Gemini API Key (UAS #14 LLM)"
+            setPadding(0, 16, 0, 0)
+        }
+        val etGemini = TextInputEditText(tilGemini.context).apply {
+            setText(sessionManager.getGeminiApiKey())
+            textSize = 12f
+        }
+        tilGemini.addView(etGemini)
+        container.addView(tilGemini)
+
+        val presetRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 12, 0, 0)
+        }
+        val btnWifi = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Wi-Fi (.42.24)"
+            textSize = 10f
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 6 }
+            setOnClickListener { etApi.setText("http://192.168.42.24:8000/api/") }
+        }
+        val btnUsb = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "USB (127.0.0.1)"
+            textSize = 10f
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 6 }
+            setOnClickListener { etApi.setText("http://127.0.0.1:8000/api/") }
+        }
+        val btnEmu = com.google.android.material.button.MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+            text = "Emulator (10.0.2.2)"
+            textSize = 10f
+            isAllCaps = false
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setOnClickListener { etApi.setText("http://10.0.2.2:8000/api/") }
+        }
+        presetRow.addView(btnWifi)
+        presetRow.addView(btnUsb)
+        presetRow.addView(btnEmu)
+        container.addView(presetRow)
+
         AlertDialog.Builder(this)
             .setTitle("Pengaturan Koneksi Cloud & API")
             .setView(container)
@@ -354,10 +404,15 @@ class LoginActivity : AppCompatActivity() {
                 val newUrl = etUrl.text?.toString()?.trim() ?: ""
                 val newKey = etKey.text?.toString()?.trim() ?: ""
                 val newApi = etApi.text?.toString()?.trim() ?: ""
+                val newGemini = etGemini.text?.toString()?.trim() ?: ""
 
                 if (newUrl.isNotEmpty()) sessionManager.setSupabaseUrl(newUrl)
                 if (newKey.isNotEmpty()) sessionManager.setSupabaseKey(newKey)
-                if (newApi.isNotEmpty()) sessionManager.setBaseUrl(newApi)
+                sessionManager.setGeminiApiKey(newGemini)
+                if (newApi.isNotEmpty()) {
+                    sessionManager.setBaseUrl(if (newApi.endsWith("/")) newApi else "$newApi/")
+                    ApiClient.reset()
+                }
 
                 AudioNotificationHelper.playBeepSuccess()
                 Toast.makeText(this, "Konfigurasi server berhasil disimpan!", Toast.LENGTH_SHORT).show()

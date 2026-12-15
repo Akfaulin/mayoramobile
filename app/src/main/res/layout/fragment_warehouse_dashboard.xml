@@ -222,39 +222,6 @@
                             android:layout_marginTop="2dp" />
                     </LinearLayout>
                 </LinearLayout>
-
-                <!-- Shortcut Buttons -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginTop="14dp">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnShortcutPacking"
-                        android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_weight="1"
-                        android:text="Kemas Pesanan"
-                        android:textSize="11sp"
-                        android:textColor="@color/white"
-                        app:backgroundTint="@color/primary_red"
-                        app:cornerRadius="8dp"
-                        android:layout_marginEnd="4dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnShortcutShipping"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_weight="1"
-                        android:text="Tugaskan Armada"
-                        android:textSize="11sp"
-                        android:textColor="@color/slate_800"
-                        app:strokeColor="@color/slate_300"
-                        app:cornerRadius="8dp"
-                        android:layout_marginStart="4dp" />
-                </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

@@ -18,16 +18,20 @@ import com.google.android.material.card.MaterialCardView
 
 class OrderAdapter(
     private val context: Context,
-    private val listener: OnOrderActionListener
+    private val listener: OnOrderActionListener,
+    private val isReseller: Boolean = true
 ) : RecyclerView.Adapter<OrderAdapter.OrderViewHolder>() {
 
     interface OnOrderActionListener {
         fun onViewQr(order: Order)
         fun onTrackMap(order: Order)
+        fun onOpenOsmMap(order: Order)
         fun onCopyTrackingNumber(order: Order)
         fun onUploadPayment(order: Order)
+        fun onPayOrder(order: Order)
         fun onViewOrderDetail(order: Order)
         fun onUpdateStatus(order: Order, newStatus: String)
+        fun onDeleteOrder(order: Order)
     }
 
     private var orderList: List<Order> = emptyList()
@@ -58,6 +62,7 @@ class OrderAdapter(
         private val tvOrderTotal: TextView = itemView.findViewById(R.id.tvOrderTotal)
         private val tvOrderQty: TextView = itemView.findViewById(R.id.tvOrderQty)
         private val btnOrderMore: ImageButton = itemView.findViewById(R.id.btnOrderMore)
+        private val btnPayOrder: MaterialButton = itemView.findViewById(R.id.btnPayOrder)
         private val btnViewQr: MaterialButton = itemView.findViewById(R.id.btnViewQr)
         private val btnTrackMap: MaterialButton = itemView.findViewById(R.id.btnTrackMap)
 
@@ -74,11 +79,11 @@ class OrderAdapter(
             tvOrderCode.text = "#$code"
             tvOrderDate.text = FormatUtils.formatDisplayDate(order.created_at) + " WIB"
             tvStoreName.text = order.store_name ?: "Toko Reseller"
-            tvRecipient.text = "👤 ${order.recipient_name} · ${order.shipping_address ?: '-'}"
+            tvRecipient.text = "👤 ${order.displayRecipientName} · ${order.displayShippingAddress}"
             tvOrderTotal.text = FormatUtils.formatRupiah(order.total)
-            tvOrderQty.text = "${order.total_qty} Karton · Resi: ${order.tracking_number ?: '-'}"
+            tvOrderQty.text = "${order.total_qty} Karton · Resi: ${order.displayTrackingNumber}"
 
-            when (order.status) {
+            when (order.effectiveShippingStatus) {
                 "delivered" -> {
                     tvOrderStatus.text = "Terkirim"
                     tvOrderStatus.setTextColor(Color.parseColor("#059669"))
@@ -89,17 +94,23 @@ class OrderAdapter(
                     tvOrderStatus.setTextColor(Color.parseColor("#1E40AF"))
                     tvOrderStatus.setBackgroundResource(R.drawable.bg_badge_blue)
                 }
-                "picking", "confirmed" -> {
-                    tvOrderStatus.text = "Diproses"
-                    tvOrderStatus.setTextColor(Color.parseColor("#92400E"))
-                    tvOrderStatus.setBackgroundResource(R.drawable.bg_badge_amber)
+                "packed", "ready_to_ship", "ready_to_pick" -> {
+                    tvOrderStatus.text = "Siap Kirim"
+                    tvOrderStatus.setTextColor(Color.parseColor("#2563EB"))
+                    tvOrderStatus.setBackgroundResource(R.drawable.bg_badge_blue)
                 }
                 else -> {
-                    tvOrderStatus.text = "Menunggu"
-                    tvOrderStatus.setTextColor(Color.parseColor("#9F1239"))
-                    tvOrderStatus.setBackgroundResource(R.drawable.bg_badge_rose)
+                    val isUnpaid = order.payment_status != "paid"
+                    tvOrderStatus.text = if (isUnpaid) "Menunggu Bayar" else "Diproses Gudang"
+                    tvOrderStatus.setTextColor(Color.parseColor(if (isUnpaid) "#9F1239" else "#92400E"))
+                    tvOrderStatus.setBackgroundResource(if (isUnpaid) R.drawable.bg_badge_rose else R.drawable.bg_badge_amber)
                 }
             }
+
+            val isPaid = order.payment_status.equals("paid", ignoreCase = true)
+            // Konfirmasi pembayaran lunas hanya untuk Reseller (bukan Admin/Finance)
+            btnPayOrder.visibility = if (isReseller && !isPaid) View.VISIBLE else View.GONE
+            btnPayOrder.setOnClickListener { listener.onPayOrder(order) }
 
             btnViewQr.setOnClickListener { listener.onViewQr(order) }
             btnTrackMap.setOnClickListener { listener.onTrackMap(order) }
@@ -110,9 +121,15 @@ class OrderAdapter(
                 val popup = PopupMenu(context, v)
                 popup.menu.add(0, 1, 0, "Lihat Rincian Faktur / Pesanan")
                 popup.menu.add(0, 2, 1, "Salin Nomor Resi Pengiriman")
-                popup.menu.add(0, 3, 2, "Upload Bukti Transfer Bank")
+                if (isReseller && !isPaid) {
+                    popup.menu.add(0, 3, 2, "Upload Bukti Transfer Bank")
+                }
                 popup.menu.add(0, 4, 3, "Tampilkan Barcode QR Resi")
-                popup.menu.add(0, 5, 4, "Tandai Selesai (Simulasi)")
+                popup.menu.add(0, 6, 4, "Lacak Rute di Peta OSM")
+                if (isReseller) {
+                    popup.menu.add(0, 5, 5, "Tandai Selesai (Update Coroutine)")
+                    popup.menu.add(0, 7, 6, "Hapus Pesanan (Delete Coroutine)")
+                }
 
                 popup.setOnMenuItemClickListener { menuItem ->
                     when (menuItem.itemId) {
@@ -121,6 +138,8 @@ class OrderAdapter(
                         3 -> listener.onUploadPayment(order)
                         4 -> listener.onViewQr(order)
                         5 -> listener.onUpdateStatus(order, "delivered")
+                        6 -> listener.onOpenOsmMap(order)
+                        7 -> listener.onDeleteOrder(order)
                     }
                     true
                 }
@@ -131,8 +150,9 @@ class OrderAdapter(
         // Item 11: ContextMenu (klik tahan / long-press pada Card)
         override fun onCreateContextMenu(menu: ContextMenu?, v: View?, menuInfo: ContextMenu.ContextMenuInfo?) {
             val order = currentOrder ?: return
+            val isPaid = order.payment_status.equals("paid", ignoreCase = true)
             menu?.setHeaderTitle("Aksi Pesanan #${order.calculation_code ?: order.id}")
-            menu?.add(0, 101, 0, "📋 Salin Nomor Resi (${order.tracking_number})")?.setOnMenuItemClickListener {
+            menu?.add(0, 101, 0, "📋 Salin Nomor Resi (${order.displayTrackingNumber})")?.setOnMenuItemClickListener {
                 listener.onCopyTrackingNumber(order)
                 true
             }
@@ -140,13 +160,21 @@ class OrderAdapter(
                 listener.onViewOrderDetail(order)
                 true
             }
-            menu?.add(0, 103, 2, "🗺️ Buka Rute Peta Pengantaran")?.setOnMenuItemClickListener {
-                listener.onTrackMap(order)
+            menu?.add(0, 103, 2, "🗺️ Buka Rute Peta OSM")?.setOnMenuItemClickListener {
+                listener.onOpenOsmMap(order)
                 true
             }
-            menu?.add(0, 104, 3, "💳 Upload Bukti Pembayaran")?.setOnMenuItemClickListener {
-                listener.onUploadPayment(order)
-                true
+            if (isReseller && !isPaid) {
+                menu?.add(0, 104, 3, "💳 Upload Bukti Pembayaran")?.setOnMenuItemClickListener {
+                    listener.onUploadPayment(order)
+                    true
+                }
+            }
+            if (isReseller) {
+                menu?.add(0, 105, 4, "🗑️ Hapus Pesanan")?.setOnMenuItemClickListener {
+                    listener.onDeleteOrder(order)
+                    true
+                }
             }
         }
     }

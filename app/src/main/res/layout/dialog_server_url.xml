@@ -35,7 +35,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Wi-Fi (192.168.100.110)"
+            android:text="Wi-Fi (192.168.42.24)"
             android:textAllCaps="false"
             android:textSize="11sp"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton"

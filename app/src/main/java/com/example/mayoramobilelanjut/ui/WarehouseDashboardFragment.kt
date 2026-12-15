@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.graphics.Color
 import android.os.Bundle
@@ -9,10 +9,15 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
 import com.example.mayoramobilelanjut.R
+import com.example.mayoramobilelanjut.api.ApiClient
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
 import com.example.mayoramobilelanjut.model.Order
 import com.example.mayoramobilelanjut.model.Product
-import com.google.android.material.button.MaterialButton
+import com.example.mayoramobilelanjut.model.WarehousePickingResponse
+import com.example.mayoramobilelanjut.model.WarehouseStockResponse
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 class WarehouseDashboardFragment : Fragment() {
 
@@ -23,8 +28,6 @@ class WarehouseDashboardFragment : Fragment() {
     private lateinit var tvWhPendingPicking: TextView
     private lateinit var tvWhPendingShipping: TextView
     private lateinit var tvWhCourierIssues: TextView
-    private lateinit var btnShortcutPacking: MaterialButton
-    private lateinit var btnShortcutShipping: MaterialButton
     private lateinit var containerLowStock: LinearLayout
     private lateinit var containerRecentPicking: LinearLayout
 
@@ -45,19 +48,50 @@ class WarehouseDashboardFragment : Fragment() {
         tvWhPendingPicking = view.findViewById(R.id.tvWhPendingPicking)
         tvWhPendingShipping = view.findViewById(R.id.tvWhPendingShipping)
         tvWhCourierIssues = view.findViewById(R.id.tvWhCourierIssues)
-        btnShortcutPacking = view.findViewById(R.id.btnShortcutPacking)
-        btnShortcutShipping = view.findViewById(R.id.btnShortcutShipping)
         containerLowStock = view.findViewById(R.id.containerLowStock)
         containerRecentPicking = view.findViewById(R.id.containerRecentPicking)
 
-        setupListeners()
         loadWarehouseData()
     }
 
-    private fun loadWarehouseData() {
-        val products = dbHelper.getAllProducts()
-        val orders = dbHelper.getAllOrders()
+    override fun onResume() {
+        super.onResume()
+        if (isAdded) {
+            loadWarehouseData()
+        }
+    }
 
+    private fun loadWarehouseData() {
+        val localProducts = dbHelper.getAllProducts()
+        val localOrders = dbHelper.getAllOrders()
+        bindDashboardData(localProducts, localOrders)
+
+        val ctx = context ?: return
+        val api = ApiClient.getService(ctx)
+
+        api.getWarehouseStock(perPage = 100).enqueue(object : Callback<WarehouseStockResponse> {
+            override fun onResponse(call: Call<WarehouseStockResponse>, response: Response<WarehouseStockResponse>) {
+                if (!isAdded) return
+                val remoteProds = response.body()?.products?.data
+                if (response.isSuccessful && !remoteProds.isNullOrEmpty()) {
+                    api.getWarehousePicking(filter = "all", perPage = 100)
+                        .enqueue(object : Callback<WarehousePickingResponse> {
+                            override fun onResponse(call: Call<WarehousePickingResponse>, resp: Response<WarehousePickingResponse>) {
+                                if (!isAdded) return
+                                val remoteOrders = resp.body()?.orders?.data ?: localOrders
+                                bindDashboardData(remoteProds, remoteOrders)
+                            }
+
+                            override fun onFailure(call: Call<WarehousePickingResponse>, t: Throwable) {}
+                        })
+                }
+            }
+
+            override fun onFailure(call: Call<WarehouseStockResponse>, t: Throwable) {}
+        })
+    }
+
+    private fun bindDashboardData(products: List<Product>, orders: List<Order>) {
         val totalSku = products.size
         var totalUnits = 0
         val lowStockList = mutableListOf<Product>()
@@ -74,10 +108,13 @@ class WarehouseDashboardFragment : Fragment() {
         var issueCount = 0
 
         for (o in orders) {
-            when (o.status) {
-                "confirmed", "pending" -> pendingPick++
-                "ready_to_pick" -> pendingShip++
-                "issue" -> issueCount++
+            val ship = o.effectiveShippingStatus
+            if (o.hasDeliveryIssue) {
+                issueCount++
+            }
+            when (ship) {
+                "ready_to_ship" -> pendingShip++
+                "unprocessed", "picking" -> pendingPick++
             }
         }
 
@@ -168,21 +205,26 @@ class WarehouseDashboardFragment : Fragment() {
             }
 
             val tvBadge = TextView(requireContext()).apply {
-                when (o.status) {
-                    "delivered" -> {
-                        text = "Selesai"
+                when {
+                    o.hasDeliveryIssue -> {
+                        text = "Kendala"
+                        setTextColor(Color.parseColor("#DC2626"))
+                        setBackgroundResource(R.drawable.bg_badge_rose)
+                    }
+                    o.effectiveShippingStatus == "delivered" -> {
+                        text = "Terkirim (POD)"
                         setTextColor(Color.parseColor("#059669"))
                         setBackgroundResource(R.drawable.bg_badge_emerald)
                     }
-                    "shipped", "in_transit" -> {
-                        text = "Di Kurir"
+                    o.effectiveShippingStatus == "shipped" -> {
+                        text = "Dalam Antaran"
+                        setTextColor(Color.parseColor("#1E40AF"))
+                        setBackgroundResource(R.drawable.bg_badge_blue)
+                    }
+                    o.effectiveShippingStatus == "ready_to_ship" -> {
+                        text = "Siap Kirim"
                         setTextColor(Color.parseColor("#D97706"))
                         setBackgroundResource(R.drawable.bg_badge_amber)
-                    }
-                    "ready_to_pick" -> {
-                        text = "Siap Kirim"
-                        setTextColor(Color.parseColor("#2563EB"))
-                        setBackgroundResource(R.drawable.bg_badge_blue)
                     }
                     else -> {
                         text = "Menunggu Kemas"
@@ -207,22 +249,6 @@ class WarehouseDashboardFragment : Fragment() {
             item.addView(tvSub)
 
             containerRecentPicking.addView(item)
-        }
-    }
-
-    private fun setupListeners() {
-        btnShortcutPacking.setOnClickListener {
-            (activity as? MainActivity)?.let { act ->
-                act.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottomNav)
-                    ?.selectedItemId = R.id.nav_warehouse_picking
-            }
-        }
-
-        btnShortcutShipping.setOnClickListener {
-            (activity as? MainActivity)?.let { act ->
-                act.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottomNav)
-                    ?.selectedItemId = R.id.nav_warehouse_shipping
-            }
         }
     }
 }

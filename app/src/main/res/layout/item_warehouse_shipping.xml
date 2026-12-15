@@ -16,12 +16,21 @@
         android:orientation="vertical"
         android:padding="14dp">
 
-        <!-- Header: Order Code & Status Badge -->
+        <!-- Header: Checkbox, Order Code & Status Badge -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
+
+            <CheckBox
+                android:id="@+id/cbShipSelectOrder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:layout_marginEnd="6dp"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvShipOrderCode"
@@ -105,6 +114,27 @@
                 android:layout_marginTop="2dp" />
         </LinearLayout>
 
+        <!-- Issue Banner (if reported) -->
+        <LinearLayout
+            android:id="@+id/layoutShipIssueAlert"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@color/rose_50"
+            android:padding="8dp"
+            android:layout_marginTop="8dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvShipIssueText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="⚠️ Kendala Pengiriman"
+                android:textColor="@color/rose_800"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
@@ -156,17 +186,44 @@
                 app:cornerRadius="8dp" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnResolveShipIssue"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:layout_marginStart="6dp"
+                android:text="Tangani Kendala"
+                android:textSize="11sp"
+                android:textColor="@color/white"
+                app:backgroundTint="@color/amber_600"
+                app:cornerRadius="8dp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/tvShipWaitingPod"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="🚚 Menunggu POD Kurir"
+                android:textColor="@color/blue_600"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:background="@drawable/bg_badge_blue"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnViewShipPod"
                 android:layout_width="wrap_content"
                 android:layout_height="38dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:layout_marginStart="6dp"
-                android:text="Lihat POD"
+                android:text="🔍 Lihat Bukti POD"
                 android:textSize="11sp"
-                android:textColor="@color/slate_700"
-                app:backgroundTint="@color/slate_100"
-                app:strokeColor="@color/slate_300"
+                android:textColor="@color/emerald_600"
+                app:backgroundTint="@color/emerald_50"
+                app:strokeColor="@color/emerald_500"
                 app:strokeWidth="1dp"
                 app:cornerRadius="8dp"
                 android:visibility="gone" />

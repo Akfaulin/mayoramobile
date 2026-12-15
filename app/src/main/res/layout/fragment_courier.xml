@@ -67,7 +67,8 @@
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
         android:id="@+id/swipeRefresh"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
@@ -216,14 +217,14 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Summary Cards Grid (2x2) -->
+                <!-- Summary Cards Row (3 Cards: Siap Diantar, Selesai, Kendala) -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:layout_marginBottom="8dp">
+                    android:layout_marginBottom="16dp">
 
-                    <!-- Ready to pick -->
+                    <!-- Siap Diantar (Gabungan Siap Diantar & Dalam Antaran) -->
                     <LinearLayout
                         android:id="@+id/cardFilterReady"
                         android:layout_width="0dp"
@@ -232,13 +233,13 @@
                         android:orientation="vertical"
                         android:background="@drawable/bg_rounded_card"
                         android:padding="12dp"
-                        android:layout_marginEnd="6dp">
+                        android:layout_marginEnd="5dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="📦 Siap Diambil"
-                            android:textColor="@color/amber_800"
+                            android:text="🚚 Siap Diantar"
+                            android:textColor="@color/blue_800"
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
@@ -253,44 +254,7 @@
                             android:layout_marginTop="2dp" />
                     </LinearLayout>
 
-                    <!-- In transit -->
-                    <LinearLayout
-                        android:id="@+id/cardFilterTransit"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:background="@drawable/bg_rounded_card"
-                        android:padding="12dp"
-                        android:layout_marginStart="6dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="🚚 Dalam Antaran"
-                            android:textColor="@color/blue_800"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/tvCountInTransit"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="0"
-                            android:textColor="@color/slate_900"
-                            android:textSize="22sp"
-                            android:textStyle="bold"
-                            android:layout_marginTop="2dp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="16dp">
-
-                    <!-- Delivered Today -->
+                    <!-- Selesai (POD) -->
                     <LinearLayout
                         android:id="@+id/cardFilterDelivered"
                         android:layout_width="0dp"
@@ -299,12 +263,12 @@
                         android:orientation="vertical"
                         android:background="@drawable/bg_rounded_card"
                         android:padding="12dp"
-                        android:layout_marginEnd="6dp">
+                        android:layout_marginHorizontal="2dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="✅ Selesai Hari Ini"
+                            android:text="✅ Selesai"
                             android:textColor="@color/emerald_600"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -329,7 +293,7 @@
                         android:orientation="vertical"
                         android:background="@drawable/bg_rounded_card"
                         android:padding="12dp"
-                        android:layout_marginStart="6dp">
+                        android:layout_marginStart="5dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -348,6 +312,19 @@
                             android:textSize="22sp"
                             android:textStyle="bold"
                             android:layout_marginTop="2dp" />
+                    </LinearLayout>
+
+                    <!-- Hidden legacy card for safe view binding -->
+                    <LinearLayout
+                        android:id="@+id/cardFilterTransit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone">
+                        <TextView
+                            android:id="@+id/tvCountInTransit"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="0" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -381,7 +358,7 @@
                             android:id="@+id/chipReady"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Siap Diambil"
+                            android:text="Siap Diantar"
                             android:textColor="@color/slate_700"
                             android:background="@drawable/bg_chip_unselected"
                             android:paddingHorizontal="14dp"
@@ -399,7 +376,8 @@
                             android:paddingHorizontal="14dp"
                             android:paddingVertical="7dp"
                             android:textSize="13sp"
-                            android:layout_marginEnd="8dp" />
+                            android:layout_marginEnd="8dp"
+                            android:visibility="gone" />
 
                         <TextView
                             android:id="@+id/chipDelivered"
@@ -454,6 +432,47 @@
                         android:inputType="text" />
                 </com.google.android.material.textfield.TextInputLayout>
 
+                                <!-- Select All Bar for Ready to Pick Tasks -->
+                <LinearLayout
+                    android:id="@+id/layoutSelectAll"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/bg_rounded_card"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="10dp"
+                    android:layout_marginBottom="12dp"
+                    android:visibility="gone">
+
+                    <CheckBox
+                        android:id="@+id/cbSelectAll"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minWidth="0dp"
+                        android:minHeight="0dp" />
+
+                    <TextView
+                        android:id="@+id/tvSelectAllLabel"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Pilih Semua Pesanan Siap Diantar"
+                        android:textColor="@color/slate_800"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:layout_marginStart="8dp" />
+
+                    <TextView
+                        android:id="@+id/tvSelectAllCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0/0"
+                        android:textColor="@color/slate_500"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
                 <!-- Tasks RecyclerView -->
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvTasks"
@@ -497,5 +516,61 @@
 
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
-    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- Floating Bottom Bulk Action Bar -->
+    <androidx.cardview.widget.CardView
+        android:id="@+id/cardBulkAction"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:cardElevation="12dp"
+        app:cardBackgroundColor="@color/white">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="12dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvBulkSelectedCount"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 pesanan dipilih"
+                    android:textColor="@color/slate_900"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnCancelSelection"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Hapus pilihan"
+                    android:textColor="@color/primary_red"
+                    android:textSize="12sp"
+                    android:paddingVertical="2dp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnBulkPickup"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:text="Muat ke Armada"
+                android:textAllCaps="false"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:textColor="@color/white"
+                app:cornerRadius="8dp"
+                app:backgroundTint="@color/primary_red" />
+        </LinearLayout>
+    </androidx.cardview.widget.CardView>
 </LinearLayout>

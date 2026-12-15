@@ -167,20 +167,42 @@
                     app:backgroundTint="@color/primary_red"
                     app:cornerRadius="8dp" />
             </LinearLayout>
-            <!-- Admin Edit Button -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnEditProduct"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            <!-- Admin Edit & Delete Buttons -->
+            <LinearLayout
+                android:id="@+id/layoutAdminProductActions"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:text="✏️ Edit Produk"
-                android:textSize="12sp"
-                android:textColor="@color/primary_red"
-                app:strokeColor="@color/primary_red"
-                app:cornerRadius="8dp"
-                android:visibility="gone" />
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:visibility="gone">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnEditProduct"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="✏️ Edit"
+                    android:textSize="12sp"
+                    android:textColor="@color/blue_600"
+                    app:strokeColor="@color/blue_600"
+                    app:cornerRadius="8dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDeleteProduct"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginStart="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="🗑️ Hapus"
+                    android:textSize="12sp"
+                    android:textColor="@color/primary_red"
+                    app:strokeColor="@color/primary_red"
+                    app:cornerRadius="8dp" />
+            </LinearLayout>
         </LinearLayout>
 
     </LinearLayout>

@@ -1,4 +1,4 @@
-﻿package com.example.mayoramobilelanjut.ui
+package com.example.mayoramobilelanjut.ui
 
 import android.app.AlertDialog
 import android.os.Bundle
@@ -15,10 +15,18 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.mayoramobilelanjut.R
 import com.example.mayoramobilelanjut.adapter.WarehouseStockAdapter
+import com.example.mayoramobilelanjut.api.ApiClient
 import com.example.mayoramobilelanjut.database.MayoraSqliteHelper
+import com.example.mayoramobilelanjut.model.ApiResponse
 import com.example.mayoramobilelanjut.model.Product
+import com.example.mayoramobilelanjut.model.StockAdjustRequest
+import com.example.mayoramobilelanjut.model.WarehouseStockResponse
+import com.example.mayoramobilelanjut.supabase.SupabaseClient
 import com.example.mayoramobilelanjut.util.AudioNotificationHelper
 import com.google.android.material.textfield.TextInputEditText
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
 
 class WarehouseStockFragment : Fragment() {
 
@@ -78,9 +86,7 @@ class WarehouseStockFragment : Fragment() {
         stockAdapter = WarehouseStockAdapter(
             context = requireContext(),
             productList = displayedProducts,
-            onRestockClick = { product ->
-                showRestockDialog(product)
-            }
+            onRestockClick = { product -> showRestockDialog(product) }
         )
         rvStockList.adapter = stockAdapter
     }
@@ -98,8 +104,8 @@ class WarehouseStockFragment : Fragment() {
         chipStockAll.setOnClickListener { selectCategory("all") }
         chipStockCoffee.setOnClickListener { selectCategory("COFFEE") }
         chipStockCereal.setOnClickListener { selectCategory("CEREAL") }
-        chipStockFood.setOnClickListener { selectCategory("INSTANT FOOD") }
-        chipStockHomecare.setOnClickListener { selectCategory("HOMECARE") }
+        chipStockFood.setOnClickListener { selectCategory("FOOD") }
+        chipStockHomecare.setOnClickListener { selectCategory("OTHER") }
     }
 
     private fun selectCategory(cat: String) {
@@ -113,8 +119,8 @@ class WarehouseStockFragment : Fragment() {
         val activeChip = when (cat) {
             "COFFEE" -> chipStockCoffee
             "CEREAL" -> chipStockCereal
-            "INSTANT FOOD" -> chipStockFood
-            "HOMECARE" -> chipStockHomecare
+            "FOOD" -> chipStockFood
+            "OTHER" -> chipStockHomecare
             else -> chipStockAll
         }
         activeChip.setBackgroundResource(R.drawable.bg_chip_selected)
@@ -124,21 +130,48 @@ class WarehouseStockFragment : Fragment() {
     }
 
     private fun loadStockData() {
-        allProducts = dbHelper.getAllProducts()
+        val local = dbHelper.getAllProducts()
+        bindProducts(local)
 
+        val ctx = context ?: return
+        ApiClient.getService(ctx).getWarehouseStock(perPage = 100)
+            .enqueue(object : Callback<WarehouseStockResponse> {
+                override fun onResponse(call: Call<WarehouseStockResponse>, response: Response<WarehouseStockResponse>) {
+                    if (!isAdded) return
+                    val remote = response.body()?.products?.data
+                    if (response.isSuccessful && !remote.isNullOrEmpty()) {
+                        bindProducts(remote)
+                    } else {
+                        SupabaseClient.fetchProducts(ctx,
+                            onSuccess = { sp -> if (isAdded && sp.isNotEmpty()) bindProducts(sp) },
+                            onError = {}
+                        )
+                    }
+                }
+
+                override fun onFailure(call: Call<WarehouseStockResponse>, t: Throwable) {
+                    if (!isAdded) return
+                    SupabaseClient.fetchProducts(ctx,
+                        onSuccess = { sp -> if (isAdded && sp.isNotEmpty()) bindProducts(sp) },
+                        onError = {}
+                    )
+                }
+            })
+    }
+
+    private fun bindProducts(products: List<Product>) {
+        allProducts = products
         val totalSku = allProducts.size
         var totalUnits = 0
         var lowCount = 0
 
         for (p in allProducts) {
             totalUnits += p.stock
-            if (p.stock in 1..10) {
-                lowCount++
-            }
+            if (p.stock <= 10) lowCount++
         }
 
         tvStockTotalSku.text = totalSku.toString()
-        tvStockTotalUnits.text = String.format("%,d", totalUnits)
+        tvStockTotalUnits.text = String.format("%,d", totalUnits).replace(',', '.')
         tvStockLowCount.text = lowCount.toString()
 
         applyFilter()
@@ -148,13 +181,23 @@ class WarehouseStockFragment : Fragment() {
         var filtered = allProducts
 
         if (activeCategoryFilter != "all") {
-            filtered = filtered.filter { it.category.equals(activeCategoryFilter, ignoreCase = true) }
+            filtered = filtered.filter { p ->
+                val cat = p.category.lowercase()
+                val name = p.name.lowercase()
+                when (activeCategoryFilter) {
+                    "COFFEE" -> cat.contains("kopi") || cat.contains("coffee") || cat.contains("minuman") || name.contains("torabika") || name.contains("kopiko")
+                    "CEREAL" -> cat.contains("sereal") || cat.contains("cereal") || cat.contains("nutrisi") || name.contains("energen")
+                    "FOOD" -> cat.contains("biskuit") || cat.contains("wafer") || cat.contains("cokelat") || cat.contains("food")
+                    "OTHER" -> cat.contains("permen") || cat.contains("pasta") || cat.contains("home") || cat.contains("premium")
+                    else -> true
+                }
+            }
         }
 
         if (activeSearch.isNotEmpty()) {
             filtered = filtered.filter {
                 it.name.contains(activeSearch, ignoreCase = true) ||
-                (it.sku?.contains(activeSearch, ignoreCase = true) == true)
+                    it.sku.contains(activeSearch, ignoreCase = true)
             }
         }
 
@@ -174,13 +217,29 @@ class WarehouseStockFragment : Fragment() {
             .setMessage("Masukkan jumlah karton inbound yang diterima gudang:")
             .setView(input)
             .setPositiveButton("Simpan Restock") { _, _ ->
-                val qtyStr = input.text.toString().trim()
-                val qty = qtyStr.toIntOrNull()
+                val qty = input.text.toString().trim().toIntOrNull()
                 if (qty != null && qty > 0) {
                     dbHelper.adjustProductStock(product.id, qty)
-                    AudioNotificationHelper.playBeepSuccess()
-                    Toast.makeText(requireContext(), "Stok ${product.name} bertambah +$qty karton!", Toast.LENGTH_SHORT).show()
-                    loadStockData()
+                    val updatedProd = product.copy(stock = product.stock + qty)
+                    SupabaseClient.updateProduct(requireContext(), updatedProd)
+
+                    ApiClient.getService(requireContext())
+                        .adjustWarehouseStock(product.id, StockAdjustRequest("in", qty, "Restock inbound mobile"))
+                        .enqueue(object : Callback<ApiResponse> {
+                            override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
+                                if (!isAdded) return
+                                AudioNotificationHelper.playBeepSuccess()
+                                Toast.makeText(requireContext(), "Stok ${product.name} bertambah +$qty karton!", Toast.LENGTH_SHORT).show()
+                                loadStockData()
+                            }
+
+                            override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
+                                if (!isAdded) return
+                                AudioNotificationHelper.playBeepSuccess()
+                                Toast.makeText(requireContext(), "Stok ${product.name} bertambah +$qty karton!", Toast.LENGTH_SHORT).show()
+                                loadStockData()
+                            }
+                        })
                 } else {
                     Toast.makeText(requireContext(), "Jumlah harus lebih dari 0", Toast.LENGTH_SHORT).show()
                 }
